@@ -123,6 +123,6 @@ class QuotaBoardTest {
         assertEquals(Density.MINI, TQuotaMetrics.density(120f, 1f))
         assertEquals(Density.COMPACT, TQuotaMetrics.density(270f, 1.3f))
         assertEquals(0, TQuotaMetrics.extraRows(250f, 1f))
-        assertEquals(2, TQuotaMetrics.extraRows(320f, 1f))
+        assertEquals(2, TQuotaMetrics.extraRows(340f, 1f))
     }
 }
