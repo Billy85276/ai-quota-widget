@@ -124,6 +124,11 @@ class TQuotaWidgetReceiver : UsageWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = TQuotaWidget()
 }
 
+/** A size that holds text, grown with the system font so larger text is never cut. */
+@Composable
+private fun sized(base: Int): Dp =
+    (base * LocalContext.current.resources.configuration.fontScale.coerceAtLeast(1f)).dp
+
 /** Reads only the local cache and preferences: no provider calls and no credentials. */
 internal fun observeFrames(context: Context, now: () -> Long = System::currentTimeMillis): Flow<TQuotaFrame> = flow {
     val container = (context.applicationContext as? UsageLimitsApp)?.container ?: return@flow
@@ -169,7 +174,10 @@ internal fun TQuotaContent(frame: TQuotaFrame) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AiQuotaFeatures.providers.forEachIndexed { index, provider ->
-                MiniRow(frame, frame.board.column(provider), showRefresh = index == 0)
+                MiniRow(
+                    frame, frame.board.column(provider), showRefresh = index == 0,
+                    modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+                )
             }
         }
 
@@ -187,7 +195,7 @@ internal fun TQuotaContent(frame: TQuotaFrame) {
             val codexRows = visibleExtras(frame, codex, budget)
             val antigravityRows = visibleExtras(frame, antigravity, budget)
             // Whether the reset column has room beside the wide bars.
-            val wideReset = size.width >= 290.dp
+            val wideReset = size.width.value >= 290f * fontScale.coerceAtLeast(1f)
             // With nothing unfolded the two bands share the height. Unfolded accounts keep
             // their own height instead, because an equal share could cut them off.
             val stretch = claudeRows + codexRows + antigravityRows == 0
@@ -242,7 +250,7 @@ private fun Header(frame: TQuotaFrame) {
         board.stale -> context.getString(R.string.aiq_update_failed, clockTime(updated, frame.nowMs))
         else -> context.getString(R.string.aiq_updated, clockTime(updated, frame.nowMs))
     }
-    Row(GlanceModifier.fillMaxWidth().height(26.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(GlanceModifier.fillMaxWidth().height(sized(26)), verticalAlignment = Alignment.CenterVertically) {
         Spacer(GlanceModifier.width(4.dp))
         val dot = when {
             board.stale || updated == null -> R.drawable.aiq_dot_warn
@@ -303,7 +311,10 @@ private fun ProviderCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val extras = extrasOf(column)
-        Row(GlanceModifier.fillMaxWidth().height(if (full) 22.dp else 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            GlanceModifier.fillMaxWidth().height(sized(if (full) 22 else 18)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Image(ImageProvider(icon(column.provider)), null, modifier = GlanceModifier.size(if (full) 20.dp else 16.dp))
             Spacer(GlanceModifier.width(5.dp))
             val name = account?.title ?: column.provider.displayName
@@ -316,12 +327,12 @@ private fun ProviderCard(
         }
         if (account == null) {
             Text(context.getString(R.string.aiq_sign_in), maxLines = 1, style = text(theme.muted, 10))
-            Spacer(GlanceModifier.height(if (full) 34.dp else 14.dp))
+            Spacer(GlanceModifier.height(sized(if (full) 34 else 14)))
         } else {
             Bar(frame, account.main.short, wide, showReset, stale = account.stale, roomy = roomy)
             Bar(frame, account.main.long, wide, showReset, stale = account.stale, roomy = roomy)
             if (full && !wide) {
-                Row(GlanceModifier.fillMaxWidth().height(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(GlanceModifier.fillMaxWidth().height(sized(18)), verticalAlignment = Alignment.CenterVertically) {
                     val note = if (account.needsLogin) {
                         context.getString(R.string.aiq_login_again)
                     } else {
@@ -393,12 +404,12 @@ private fun Bar(
     val context = LocalContext.current
     val theme = frame.prefs.theme
     Row(
-        GlanceModifier.fillMaxWidth().height(if (roomy) 19.dp else 15.dp),
+        GlanceModifier.fillMaxWidth().height(sized(if (roomy) 19 else 15)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             context.getString(kindLabel(cell.kind)), maxLines = 1,
-            modifier = GlanceModifier.width(20.dp), style = text(theme.ink, 10, FontWeight.Bold),
+            modifier = GlanceModifier.width(sized(20)), style = text(theme.ink, 10, FontWeight.Bold),
         )
         if (cell.state == CellState.MISSING) {
             Text(
@@ -415,7 +426,7 @@ private fun Bar(
             )
             Text(
                 if (shown == null) "–" else "$shown%", maxLines = 1,
-                modifier = GlanceModifier.width(34.dp),
+                modifier = GlanceModifier.width(sized(34)),
                 style = text(theme.ink, 10, FontWeight.Bold, TextAlign.End),
             )
         }
@@ -426,7 +437,7 @@ private fun Bar(
                 else -> ""
             }
             Text(
-                reset, maxLines = 1, modifier = GlanceModifier.width(70.dp),
+                reset, maxLines = 1, modifier = GlanceModifier.width(sized(70)),
                 style = text(theme.muted, 9, FontWeight.Medium, TextAlign.End),
             )
         }
@@ -435,11 +446,11 @@ private fun Bar(
 
 /** The smallest size: one line per service. */
 @Composable
-private fun MiniRow(frame: TQuotaFrame, column: QuotaColumn, showRefresh: Boolean) {
+private fun MiniRow(frame: TQuotaFrame, column: QuotaColumn, showRefresh: Boolean, modifier: GlanceModifier) {
     val context = LocalContext.current
     val theme = frame.prefs.theme
     val account = column.primary
-    Row(GlanceModifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Image(ImageProvider(icon(column.provider)), column.provider.displayName, modifier = GlanceModifier.size(18.dp))
         Spacer(GlanceModifier.width(6.dp))
         if (account == null) {

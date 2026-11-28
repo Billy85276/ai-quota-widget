@@ -160,7 +160,7 @@ class TQuotaRenderTest {
 
     @Test fun `larger system fonts step down instead of cutting`() {
         RuntimeEnvironment.setFontScale(1.3f)
-        listOf(180, 250, 300, 340).forEach { height ->
+        listOf(112, 180, 215, 217, 250, 292, 300, 341, 380).forEach { height ->
             render("font130-$height", 360, height, frame(WidgetTheme.SAKURA))
         }
     }
