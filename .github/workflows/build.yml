@@ -49,7 +49,7 @@ jobs:
       - name: Assemble signed release
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_ALIAS: aiquota
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew --no-daemon --no-configuration-cache assembleRelease
 
@@ -72,6 +72,9 @@ jobs:
           retention-days: 14
 
       - name: Widget and update tests (renders screenshots)
+        # Tests need no signing; an empty path keeps the build script from asking for passwords.
+        env:
+          ANDROID_KEYSTORE_PATH: ''
         run: ./gradlew --no-daemon testDebugUnitTest --tests 'com.usagelimits.aiquota.*' -PcaptureDir="$PWD/app/build/reports/captures"
         if: ${{ hashFiles('app/src/test/kotlin/com/usagelimits/aiquota/**') != '' }}
 
@@ -89,4 +92,6 @@ jobs:
       - name: Whole upstream suite
         if: ${{ inputs.full_tests }}
         continue-on-error: true
+        env:
+          ANDROID_KEYSTORE_PATH: ''
         run: ./gradlew --no-daemon testDebugUnitTest
