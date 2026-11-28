@@ -119,9 +119,10 @@ private data class TabItem(
     val icon: ImageVector,
 )
 
-private val TABS = listOf(
+private val TABS = listOfNotNull(
     TabItem(Destination.Overview, R.string.tab_overview, Icons.Default.Home),
-    TabItem(Destination.Resets, R.string.tab_resets, AppIcons.Schedule),
+    TabItem(Destination.Resets, R.string.tab_resets, AppIcons.Schedule)
+        .takeUnless { com.usagelimits.aiquota.AiQuotaFeatures.SLIM },
     TabItem(Destination.Settings, R.string.tab_settings, Icons.Default.Settings),
 )
 

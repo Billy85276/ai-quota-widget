@@ -1,0 +1,517 @@
+package com.usagelimits.aiquota
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.action.Action
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.LinearProgressIndicator
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import com.usagelimits.R
+import com.usagelimits.UsageLimitsActivity
+import com.usagelimits.UsageLimitsApp
+import com.usagelimits.core.model.PercentDisplay
+import com.usagelimits.core.model.ProviderId
+import com.usagelimits.core.model.Severity
+import com.usagelimits.core.sync.SyncWorker
+import com.usagelimits.navigation.ExternalRequest
+import com.usagelimits.widget.UsageWidgetReceiver
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+/** Everything one repaint of the T-shaped widget needs. */
+data class TQuotaFrame(
+    val board: QuotaBoard,
+    val prefs: WidgetPrefs,
+    val mode: PercentDisplay,
+    val nowMs: Long,
+    val refreshing: Boolean = false,
+)
+
+/** How much fits: chosen from the height the launcher actually gives, so nothing is cut in half. */
+internal enum class Density { MINI, COMPACT, FULL }
+
+/** Heights in dp at the default font size. */
+internal object TQuotaMetrics {
+    const val COMPACT_MIN = 166f
+    const val FULL_MIN = 224f
+    /** The full layout without any extra account. */
+    const val FULL_BASE = 218f
+    const val EXTRA_ROW = 48f
+
+    fun density(heightDp: Float, fontScale: Float): Density {
+        val scale = fontScale.coerceAtLeast(1f)
+        return when {
+            heightDp >= FULL_MIN * scale -> Density.FULL
+            heightDp >= COMPACT_MIN * scale -> Density.COMPACT
+            else -> Density.MINI
+        }
+    }
+
+    /** How many extra-account rows fit under the full layout. */
+    fun extraRows(heightDp: Float, fontScale: Float): Int {
+        val scale = fontScale.coerceAtLeast(1f)
+        return floor((heightDp - FULL_BASE * scale) / (EXTRA_ROW * scale)).toInt().coerceIn(0, 4)
+    }
+}
+
+class TQuotaWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val frames = observeFrames(context)
+        val initial = frames.first()
+        provideContent {
+            val frame by frames.collectAsState(initial)
+            TQuotaContent(frame)
+        }
+    }
+}
+
+class TQuotaWidgetReceiver : UsageWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = TQuotaWidget()
+}
+
+/** Reads only the local cache and preferences: no provider calls and no credentials. */
+internal fun observeFrames(context: Context, now: () -> Long = System::currentTimeMillis): Flow<TQuotaFrame> = flow {
+    val container = (context.applicationContext as? UsageLimitsApp)?.container ?: return@flow
+    val store = AiQuotaPrefs(context)
+    emitAll(
+        combine(
+            container.repository.observeAccountUsage(),
+            store.prefs,
+            container.settingsStore.settings,
+            container.settingsStore.diagnostics.map { it.lastWidgetRefreshAt }.distinctUntilChanged(),
+            store.refreshRequestedAt,
+        ) { accounts, prefs, settings, repaintedAt, requestedAt ->
+            val at = now()
+            TQuotaFrame(
+                board = QuotaBoardBuilder.build(
+                    accounts, prefs.primaryByProvider, at, Severity.staleAfterMs(settings.syncIntervalMinutes),
+                ),
+                prefs = prefs,
+                mode = settings.percentDisplay,
+                nowMs = at,
+                refreshing = requestedAt > (repaintedAt ?: 0L) && at - requestedAt < REFRESH_NOTE_MS,
+            )
+        },
+    )
+}
+
+private const val REFRESH_NOTE_MS = 60_000L
+
+@Composable
+internal fun TQuotaContent(frame: TQuotaFrame) {
+    val context = LocalContext.current
+    val theme = frame.prefs.theme
+    val size = LocalSize.current
+    val fontScale = context.resources.configuration.fontScale
+    val density = TQuotaMetrics.density(size.height.value, fontScale)
+    val root = GlanceModifier.fillMaxSize()
+        .background(ImageProvider(theme.panel))
+        .clickable(actionStartActivity(ExternalRequest.openOverview(context)))
+
+    when (density) {
+        Density.MINI -> Column(root.padding(horizontal = 10.dp, vertical = 6.dp)) {
+            AiQuotaFeatures.providers.forEachIndexed { index, provider ->
+                MiniRow(frame, frame.board.column(provider), showRefresh = index == 0)
+            }
+        }
+
+        else -> Column(root.padding(8.dp)) {
+            val full = density == Density.FULL
+            Header(frame)
+            Spacer(GlanceModifier.height(if (full) 6.dp else 3.dp))
+
+            val claude = frame.board.column(ProviderId.CLAUDE)
+            val codex = frame.board.column(ProviderId.CODEX)
+            val antigravity = frame.board.column(ProviderId.ANTIGRAVITY)
+            var budget = if (full) TQuotaMetrics.extraRows(size.height.value, fontScale) else 0
+            val claudeRows = visibleExtras(frame, claude, budget)
+            budget -= claudeRows
+            val codexRows = visibleExtras(frame, codex, budget)
+            val antigravityRows = visibleExtras(frame, antigravity, budget)
+            // Whether the reset column has room beside the wide bars.
+            val wideReset = full && size.width >= 290.dp
+
+            ProviderCard(
+                frame, claude, GlanceModifier.fillMaxWidth(), wide = true, full = full,
+                showReset = wideReset, extraRows = claudeRows, canExpand = budget + claudeRows > 0,
+            )
+            Spacer(GlanceModifier.height(if (full) 6.dp else 4.dp))
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                ProviderCard(
+                    frame, codex, GlanceModifier.defaultWeight(), wide = false, full = full,
+                    showReset = false, extraRows = codexRows, canExpand = budget > 0,
+                )
+                Spacer(GlanceModifier.width(6.dp))
+                ProviderCard(
+                    frame, antigravity, GlanceModifier.defaultWeight(), wide = false, full = full,
+                    showReset = false, extraRows = antigravityRows, canExpand = budget > 0,
+                )
+            }
+        }
+    }
+}
+
+/** Other accounts, then other model pools of the primary account. */
+private data class Extra(val label: String, val pool: QuotaPool, val accountId: String?)
+
+private fun extrasOf(column: QuotaColumn): List<Extra> =
+    column.extras.map { Extra(it.label, it.main, it.id) } +
+        column.primary?.otherPools.orEmpty().map { Extra(it.label.orEmpty(), it, null) }
+
+private fun visibleExtras(frame: TQuotaFrame, column: QuotaColumn, budget: Int): Int =
+    if (column.provider.id in frame.prefs.expanded) minOf(extrasOf(column).size, budget.coerceAtLeast(0)) else 0
+
+@Composable
+private fun Header(frame: TQuotaFrame) {
+    val context = LocalContext.current
+    val theme = frame.prefs.theme
+    val board = frame.board
+    val updated = board.updatedAt
+    val status = when {
+        frame.refreshing -> context.getString(R.string.aiq_refreshing)
+        updated == null -> context.getString(R.string.aiq_never)
+        board.stale -> context.getString(R.string.aiq_update_failed, clockTime(updated, frame.nowMs))
+        else -> context.getString(R.string.aiq_updated, clockTime(updated, frame.nowMs))
+    }
+    Row(GlanceModifier.fillMaxWidth().height(26.dp), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(GlanceModifier.width(4.dp))
+        val dot = if (board.stale || updated == null) Color(0xFFF59E0B) else green(theme)
+        Box(GlanceModifier.size(7.dp).cornerRadius(4.dp).background(dot)) {}
+        Spacer(GlanceModifier.width(6.dp))
+        Text(context.getString(R.string.aiq_widget_name), maxLines = 1, style = text(theme.ink, 13, FontWeight.Bold))
+        Spacer(GlanceModifier.defaultWeight())
+        Text(status, maxLines = 1, style = text(theme.muted, 10, FontWeight.Medium))
+        Spacer(GlanceModifier.width(6.dp))
+        RefreshButton(theme, 26.dp)
+    }
+}
+
+@Composable
+private fun RefreshButton(theme: WidgetTheme, side: Dp) {
+    val context = LocalContext.current
+    Box(
+        GlanceModifier.size(side).background(ImageProvider(R.drawable.aiq_chip))
+            .clickable(actionRunCallback<QuotaRefreshAction>()),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            ImageProvider(R.drawable.ic_refresh),
+            context.getString(R.string.aiq_refresh),
+            modifier = GlanceModifier.size(15.dp),
+            colorFilter = ColorFilter.tint(ColorProvider(theme.ink)),
+        )
+    }
+}
+
+@Composable
+private fun ProviderCard(
+    frame: TQuotaFrame,
+    column: QuotaColumn,
+    modifier: GlanceModifier,
+    wide: Boolean,
+    full: Boolean,
+    showReset: Boolean,
+    extraRows: Int,
+    canExpand: Boolean,
+) {
+    val context = LocalContext.current
+    val theme = frame.prefs.theme
+    val account = column.primary
+    val open = if (account == null) {
+        actionStartActivity(ExternalRequest.openOverview(context))
+    } else {
+        openAccount(context, account.id)
+    }
+    Column(
+        modifier.background(ImageProvider(theme.card))
+            .padding(horizontal = 8.dp, vertical = if (full) 6.dp else 3.dp)
+            .clickable(open),
+    ) {
+        val extras = extrasOf(column)
+        Row(GlanceModifier.fillMaxWidth().height(if (full) 22.dp else 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(ImageProvider(icon(column.provider)), null, modifier = GlanceModifier.size(if (full) 20.dp else 16.dp))
+            Spacer(GlanceModifier.width(5.dp))
+            val name = account?.title ?: column.provider.displayName
+            val mark = if (wide && column.accounts.size > 1) " " + context.getString(R.string.aiq_primary_mark) else ""
+            Text(name + mark, maxLines = 1, modifier = GlanceModifier.defaultWeight(), style = text(theme.ink, 12, FontWeight.Bold))
+            // On the narrow columns the chip moves to the footer so account names have room.
+            if (extras.isNotEmpty() && (wide || !full)) {
+                MoreChip(theme, column.provider, extras.size - extraRows, extraRows > 0, canExpand, open)
+            }
+        }
+        if (account == null) {
+            Text(context.getString(R.string.aiq_sign_in), maxLines = 1, style = text(theme.muted, 10))
+            Spacer(GlanceModifier.height(if (full) 34.dp else 14.dp))
+        } else {
+            Bar(frame, account.main.short, wide, showReset, stale = account.stale)
+            Bar(frame, account.main.long, wide, showReset, stale = account.stale)
+            if (full && !wide) {
+                Row(GlanceModifier.fillMaxWidth().height(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val note = if (account.needsLogin) {
+                        context.getString(R.string.aiq_login_again)
+                    } else {
+                        resetNote(context, account.main, frame.nowMs)
+                    }
+                    Text(note, maxLines = 1, modifier = GlanceModifier.defaultWeight(), style = text(theme.muted, 9))
+                    if (extras.isNotEmpty()) {
+                        MoreChip(theme, column.provider, extras.size - extraRows, extraRows > 0, canExpand, open)
+                    }
+                }
+            }
+            if (extraRows > 0) {
+                // One nested column: Glance containers hold at most ten children.
+                Column(GlanceModifier.fillMaxWidth()) {
+                    extras.take(extraRows).forEach { extra ->
+                        val tap = extra.accountId?.let { id ->
+                            actionRunCallback<SetPrimaryAction>(
+                                actionParametersOf(ProviderKey to column.provider.id, AccountKey to id),
+                            )
+                        } ?: open
+                        Column(GlanceModifier.fillMaxWidth().padding(top = 3.dp).clickable(tap)) {
+                            Text(extra.label, maxLines = 1, style = text(theme.muted, 10, FontWeight.Bold))
+                            Bar(frame, extra.pool.short, wide, showReset, stale = account.stale)
+                            Bar(frame, extra.pool.long, wide, showReset, stale = account.stale)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "+2" opens the other accounts when they fit; otherwise it opens the app. */
+@Composable
+private fun MoreChip(
+    theme: WidgetTheme,
+    provider: ProviderId,
+    hidden: Int,
+    expanded: Boolean,
+    canExpand: Boolean,
+    open: Action,
+) {
+    val context = LocalContext.current
+    val action = if (canExpand || expanded) {
+        actionRunCallback<ToggleAccountsAction>(actionParametersOf(ProviderKey to provider.id))
+    } else {
+        open
+    }
+    val label = if (expanded) context.getString(R.string.aiq_less) else context.getString(R.string.aiq_more, hidden)
+    Box(
+        GlanceModifier.background(ImageProvider(R.drawable.aiq_chip))
+            .padding(horizontal = 7.dp, vertical = 1.dp)
+            .clickable(action),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, maxLines = 1, style = text(theme.ink, 10, FontWeight.Bold))
+    }
+}
+
+@Composable
+private fun Bar(frame: TQuotaFrame, cell: QuotaCell, wide: Boolean, showReset: Boolean, stale: Boolean) {
+    val context = LocalContext.current
+    val theme = frame.prefs.theme
+    Row(GlanceModifier.fillMaxWidth().height(15.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            context.getString(kindLabel(cell.kind)), maxLines = 1,
+            modifier = GlanceModifier.width(20.dp), style = text(theme.ink, 10, FontWeight.Bold),
+        )
+        if (cell.state == CellState.MISSING) {
+            Text(
+                context.getString(R.string.aiq_missing), maxLines = 1,
+                modifier = GlanceModifier.defaultWeight(), style = text(theme.muted, 9),
+            )
+        } else {
+            val shown = shownPercent(cell, frame.mode)
+            LinearProgressIndicator(
+                progress = if (shown == null) 0f else shown / 100f,
+                modifier = GlanceModifier.defaultWeight().height(6.dp),
+                color = ColorProvider(if (stale) theme.muted else usageColor(theme, cell.usedPercent ?: 0.0)),
+                backgroundColor = ColorProvider(theme.track),
+            )
+            Text(
+                if (shown == null) "–" else "$shown%", maxLines = 1,
+                modifier = GlanceModifier.width(34.dp),
+                style = text(theme.ink, 10, FontWeight.Bold, TextAlign.End),
+            )
+        }
+        if (wide && showReset) {
+            val reset = when {
+                cell.state == CellState.DUE -> context.getString(R.string.aiq_due)
+                cell.resetAt != null && cell.resetAt > frame.nowMs -> clockTime(cell.resetAt, frame.nowMs)
+                else -> ""
+            }
+            Text(
+                reset, maxLines = 1, modifier = GlanceModifier.width(70.dp),
+                style = text(theme.muted, 9, FontWeight.Medium, TextAlign.End),
+            )
+        }
+    }
+}
+
+/** The smallest size: one line per service. */
+@Composable
+private fun MiniRow(frame: TQuotaFrame, column: QuotaColumn, showRefresh: Boolean) {
+    val context = LocalContext.current
+    val theme = frame.prefs.theme
+    val account = column.primary
+    Row(GlanceModifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+        Image(ImageProvider(icon(column.provider)), column.provider.displayName, modifier = GlanceModifier.size(18.dp))
+        Spacer(GlanceModifier.width(6.dp))
+        if (account == null) {
+            Text(
+                context.getString(R.string.aiq_sign_in), maxLines = 1,
+                modifier = GlanceModifier.defaultWeight(), style = text(theme.muted, 11),
+            )
+        } else {
+            listOf(account.main.short, account.main.long).forEach { cell ->
+                val value = shownPercent(cell, frame.mode)?.let { "$it%" } ?: "–"
+                val color = if (cell.state != CellState.OK || account.stale) theme.muted
+                else usageColor(theme, cell.usedPercent ?: 0.0)
+                Text(
+                    context.getString(kindLabel(cell.kind)) + " " + value, maxLines = 1,
+                    modifier = GlanceModifier.defaultWeight(), style = text(color, 12, FontWeight.Bold),
+                )
+            }
+        }
+        if (showRefresh) RefreshButton(theme, 24.dp) else Spacer(GlanceModifier.width(24.dp))
+    }
+}
+
+/** The figure a bar shows, following the app's "left / used" setting; null when there is none. */
+internal fun shownPercent(cell: QuotaCell, mode: PercentDisplay): Int? {
+    val used = cell.usedPercent.takeIf { cell.state == CellState.OK } ?: return null
+    val value = if (mode == PercentDisplay.USED) used else 100.0 - used
+    // Never round a not-quite-full or not-quite-empty limit onto the boundary.
+    return when {
+        value > 0.0 && value < 1.0 -> 1
+        value > 99.0 && value < 100.0 -> 99
+        else -> value.roundToInt()
+    }
+}
+
+private fun green(theme: WidgetTheme) = if (theme.light) Color(0xFF047857) else Color(0xFF34D399)
+
+private fun usageColor(theme: WidgetTheme, used: Double): Color = when {
+    used >= 95 -> Color(0xFFEF4444)
+    used >= 80 -> Color(0xFFF97316)
+    used >= 60 -> if (theme.light) Color(0xFFB45309) else Color(0xFFEAB308)
+    else -> green(theme)
+}
+
+private fun kindLabel(kind: CellKind): Int = when (kind) {
+    CellKind.FIVE_HOUR -> R.string.aiq_five_hour
+    CellKind.WEEKLY -> R.string.aiq_week
+    CellKind.MONTHLY -> R.string.aiq_month
+}
+
+private fun icon(provider: ProviderId): Int = when (provider) {
+    ProviderId.CLAUDE -> R.drawable.aiq_ic_claude
+    ProviderId.CODEX -> R.drawable.aiq_ic_codex
+    else -> R.drawable.aiq_ic_antigravity
+}
+
+private fun resetNote(context: Context, pool: QuotaPool, nowMs: Long): String {
+    if (pool.short.state == CellState.DUE || pool.long.state == CellState.DUE) {
+        return context.getString(R.string.aiq_due)
+    }
+    val next = listOf(pool.short, pool.long).firstNotNullOfOrNull { cell -> cell.resetAt?.takeIf { it > nowMs } }
+    return next?.let { context.getString(R.string.aiq_resets_at, clockTime(it, nowMs)) }.orEmpty()
+}
+
+/** "14:50" today, "11/29 20:00" otherwise. */
+internal fun clockTime(at: Long, nowMs: Long): String {
+    val then = Calendar.getInstance().apply { timeInMillis = at }
+    val now = Calendar.getInstance().apply { timeInMillis = nowMs }
+    val sameDay = then.get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
+        then.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)
+    return SimpleDateFormat(if (sameDay) "HH:mm" else "M/d HH:mm", Locale.US).format(Date(at))
+}
+
+private fun text(color: Color, size: Int, weight: FontWeight = FontWeight.Normal, align: TextAlign? = null) =
+    TextStyle(color = ColorProvider(color), fontSize = size.sp, fontWeight = weight, textAlign = align)
+
+private fun openAccount(context: Context, accountId: String): Action = actionStartActivity(
+    Intent(context, UsageLimitsActivity::class.java)
+        .putExtra(ExternalRequest.EXTRA_ACCOUNT_ID, accountId),
+)
+
+private val ProviderKey = ActionParameters.Key<String>("aiq.provider")
+private val AccountKey = ActionParameters.Key<String>("aiq.account")
+
+class QuotaRefreshAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        AiQuotaPrefs(context).markRefreshRequested(System.currentTimeMillis())
+        TQuotaWidget().updateAll(context)
+        SyncWorker.syncNow(context)
+    }
+}
+
+class ToggleAccountsAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val provider = ProviderId.fromId(parameters[ProviderKey]) ?: return
+        AiQuotaPrefs(context).toggleExpanded(provider)
+        TQuotaWidget().updateAll(context)
+    }
+}
+
+class SetPrimaryAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val provider = ProviderId.fromId(parameters[ProviderKey]) ?: return
+        val account = parameters[AccountKey] ?: return
+        AiQuotaPrefs(context).setPrimary(provider, account)
+        TQuotaWidget().updateAll(context)
+    }
+}

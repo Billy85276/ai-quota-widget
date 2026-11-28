@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>AI 額度｜下載</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; background:#0c0f14; color:#e5e9f0; font:15px/1.7 "Noto Sans TC",system-ui,sans-serif; }
+  main { max-width:420px; margin:0 auto; padding:28px 18px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:15px; margin:24px 0 6px; }
+  .muted { color:#94a3b8; font-size:13px; }
+  .btn { display:block; text-align:center; margin:18px 0 6px; padding:14px; border-radius:14px; background:#2563eb; color:#fff; font-weight:700; text-decoration:none; }
+  ol { padding-left:20px; margin:0; } li { margin:6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>AI 額度</h1>
+  <p class="muted">Claude、Codex、Antigravity 額度桌面小工具（Android 8 以上）</p>
+  <a class="btn" href="ai-quota.apk" download>下載安裝檔</a>
+  <p class="muted" id="ver">版本讀取中…</p>
+
+  <h2>第一次安裝</h2>
+  <ol>
+    <li>點「下載安裝檔」，下載完點開。</li>
+    <li>手機詢問時，允許這個瀏覽器「安裝不明應用程式」。三星若出現「自動封鎖器」攔截，是否暫時關閉由你決定。</li>
+    <li>打開「AI 額度」→ 新增帳號 → 依序登入 Claude、Codex、Antigravity。</li>
+    <li>長按桌面 → 小工具 → AI 額度，拖到桌面。</li>
+  </ol>
+  <p class="muted">之後有新版，App 打開時會自己提醒，按「立即更新」即可。</p>
+
+  <h2>使用前請知道</h2>
+  <p class="muted">非官方工具。登入資料只存在你的手機，App 直接向各服務查詢。各服務條款不一定允許第三方 App 讀取額度，Google 明文禁止第三方使用 Antigravity 登入，可能停權；請自行評估。<br>改自 ZepiGit 的 Usage Limits（MIT 授權）。</p>
+</main>
+<script>
+fetch("update.json", { cache: "no-store" }).then(r => r.json()).then(u => {
+  document.getElementById("ver").textContent = "目前版本 " + u.versionName + "・SHA-256 " + u.sha256.slice(0, 12) + "…";
+}).catch(() => { document.getElementById("ver").textContent = "讀不到版本資訊"; });
+</script>
+</body>
+</html>

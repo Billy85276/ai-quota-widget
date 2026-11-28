@@ -46,6 +46,7 @@ class ProviderRegistry(private val providers: Map<ProviderId, UsageProvider>) {
     /** Providers that can currently be added, in the order the picker shows them. */
     fun available(): List<UsageProvider> =
         ProviderId.entries.mapNotNull { providers[it] }.filter { it.isLoginAvailable }
+            .filter { !com.usagelimits.aiquota.AiQuotaFeatures.SLIM || it.id in com.usagelimits.aiquota.AiQuotaFeatures.providers }
 
     fun all(): List<UsageProvider> = ProviderId.entries.mapNotNull { providers[it] }
 }

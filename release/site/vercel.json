@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "headers": [
+    { "source": "/update.json", "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }] },
+    { "source": "/ai-quota.apk", "headers": [
+      { "key": "Cache-Control", "value": "no-cache, must-revalidate" },
+      { "key": "Content-Type", "value": "application/vnd.android.package-archive" }
+    ] }
+  ]
+}

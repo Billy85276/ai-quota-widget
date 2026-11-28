@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from the widget theme table. -->
+<resources>
+    <string name="aiq_widget_name">AI Quota</string>
+    <string name="aiq_widget_description">Claude, Codex and Antigravity limits in one tile</string>
+    <string name="aiq_five_hour">5h</string>
+    <string name="aiq_week">Wk</string>
+    <string name="aiq_month">Mo</string>
+    <string name="aiq_missing">Not reported</string>
+    <string name="aiq_due">Reset due</string>
+    <string name="aiq_resets_at">Resets %1$s</string>
+    <string name="aiq_updated">%1$s updated</string>
+    <string name="aiq_update_failed">Update failed · %1$s</string>
+    <string name="aiq_never">No data yet</string>
+    <string name="aiq_sign_in">Tap to sign in</string>
+    <string name="aiq_login_again">Sign in again</string>
+    <string name="aiq_more">+%1$d</string>
+    <string name="aiq_less">Hide</string>
+    <string name="aiq_primary_mark">★</string>
+    <string name="aiq_refresh">Refresh</string>
+    <string name="aiq_settings_widget_theme">Widget theme</string>
+    <string name="aiq_settings_widget_hint">Long-press the home screen, add the “AI Quota” widget. Tap a smaller account on the widget to make it the main one.</string>
+    <string name="aiq_refreshing">Refreshing…</string>
+    <string name="aiq_version">Version %1$s</string>
+    <string name="aiq_check_update">Check for updates</string>
+    <string name="aiq_checking">Checking…</string>
+    <string name="aiq_up_to_date">You have the latest version</string>
+    <string name="aiq_check_failed">Could not check: %1$s</string>
+    <string name="aiq_update_title">New version %1$s</string>
+    <string name="aiq_update_now">Update now</string>
+    <string name="aiq_update_later">Later</string>
+    <string name="aiq_downloading">Downloading… %1$d%%</string>
+    <string name="aiq_download_failed">Download failed: %1$s</string>
+    <string name="aiq_allow_install">Allow “install unknown apps” for AI Quota, then come back and tap Update again.</string>
+    <string name="aiq_open_download">Open download page</string>
+    <string name="aiq_based_on">Based on Usage Limits by ZepiGit (MIT licence)</string>
+    <string name="aiq_theme_arctic">Arctic mist</string>
+    <string name="aiq_theme_sakura">Sakura peach</string>
+    <string name="aiq_theme_mint">Mint lime</string>
+    <string name="aiq_theme_lavender">Lavender aurora</string>
+    <string name="aiq_theme_amber">Champagne sun</string>
+    <string name="aiq_theme_aurora">Deep sea aurora</string>
+    <string name="aiq_theme_cyber">Cyber violet</string>
+    <string name="aiq_theme_obsidian">Obsidian lava</string>
+    <string name="aiq_theme_emerald">Emerald night</string>
+    <string name="aiq_theme_slate">Titanium slate</string>
+</resources>

@@ -1,0 +1,592 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AI 額度</string>
+    <string name="widget_compact_description">精簡額度列：5 小時、每週、下次重置與狀態</string>
+    <string name="widget_detailed_description">所選帳號的用量長條與重置時間</string>
+    <string name="widget_minimal_description">用量圓環，附帳號名稱與重置時間</string>
+    <string name="widget_credits_description">API 預付餘額，由低到高排列</string>
+
+    <!-- Countdown and freshness labels (core/time/Countdown.kt). -->
+    <string name="countdown_now">現在</string>
+    <string name="countdown_days_hours">%1$d天%2$d時</string>
+    <string name="countdown_days">%1$d天</string>
+    <string name="countdown_hours_minutes">%1$d時%2$d分</string>
+    <string name="countdown_hours">%1$d小時</string>
+    <string name="countdown_minutes">%1$d分</string>
+    <string name="countdown_under_one_minute">&lt;1分</string>
+    <string name="countdown_reset_due">待重置</string>
+    <string name="countdown_reset_in">%1$s後重置</string>
+    <string name="countdown_resets_at">%1$s 重置</string>
+    <string name="countdown_resets_on">%1$s %2$s 重置</string>
+    <string name="countdown_resets_on_date">%1$s重置</string>
+    <string name="countdown_weekday_stamp">%1$s %2$s</string>
+    <!-- A DateTimeFormatter pattern, not display text. -->
+    <string name="countdown_reset_date_pattern">M月d日</string>
+    <string name="countdown_never_updated">從未更新</string>
+    <string name="countdown_updated_just_now">剛剛更新</string>
+    <string name="countdown_updated_ago">%1$s前更新</string>
+    <string name="countdown_as_of">截至 %1$s</string>
+
+    <!-- Notification lines (core/notifications/NotificationEvaluator.kt). -->
+    <string name="notification_warning_left">%1$s · %2$s：剩餘不到 20%%</string>
+    <string name="notification_warning_used">%1$s · %2$s：已用超過 80%%</string>
+    <string name="notification_critical_left">%1$s · %2$s：剩餘不到 10%%</string>
+    <string name="notification_critical_used">%1$s · %2$s：已用超過 90%%</string>
+    <string name="notification_exhausted">%1$s · %2$s已用完</string>
+    <plurals name="notification_reset_approaching">
+        <item quantity="other">%1$s · %2$s約 %3$d 分鐘後重置</item>
+    </plurals>
+    <string name="notification_credit_expiring">%1$s · 有張重置券將在%2$s後到期</string>
+    <plurals name="notification_credits_available">
+        <item quantity="other">%1$s · %2$d 張重置券可用</item>
+    </plurals>
+    <string name="notification_needs_reconnect">%1$s 需要重新連結</string>
+
+    <!-- Percent figures and the side words. -->
+    <string name="percent_figure">%1$s%%</string>
+    <string name="percent_side_left">剩餘</string>
+    <string name="percent_side_used">已用</string>
+    <string name="percent_caption_left">剩餘</string>
+    <string name="percent_caption_used">已用</string>
+    <string name="percent_spoken_left">剩餘</string>
+    <string name="percent_spoken_used">已用</string>
+    <string name="percent_flip_to_used">顯示已用百分比</string>
+    <string name="percent_flip_to_left">顯示剩餘百分比</string>
+
+    <!-- Severity labels (ui/theme/Theme.kt). -->
+    <string name="severity_healthy">充足</string>
+    <string name="severity_medium">中等</string>
+    <string name="severity_low">偏低</string>
+    <string name="severity_limited">受限</string>
+    <string name="severity_unknown">未知</string>
+    <string name="severity_exhausted">已用完</string>
+    <string name="severity_stale">過舊</string>
+    <string name="severity_error">錯誤</string>
+
+    <!-- Settings screen (feature/settings/SettingsScreen.kt). -->
+    <string name="settings_title">設定</string>
+
+    <!-- Appearance -->
+    <string name="settings_section_appearance">外觀</string>
+    <string name="settings_appearance_preview">預覽</string>
+    <string name="settings_appearance_preview_account">Claude Pro</string>
+    <string name="settings_appearance_preview_values">%1$s · %2$s · %3$s</string>
+    <string name="settings_appearance_theme">主題</string>
+    <string name="settings_appearance_theme_subtitle">App 的配色。小工具維持各自的面板樣式。</string>
+    <string name="settings_appearance_warm_dark">暖深色</string>
+    <string name="settings_appearance_pure_black">純黑</string>
+    <string name="settings_appearance_cool_graphite">冷石墨</string>
+    <string name="settings_appearance_light_paper">淺色紙感</string>
+    <string name="settings_text_font">文字字型</string>
+    <string name="settings_text_font_subtitle">用於 App 內所有文字。</string>
+    <string name="settings_figure_font">數字字型</string>
+    <string name="settings_figure_font_subtitle">用於百分比、時間和金額。</string>
+    <string name="settings_font_licences">字型授權</string>
+
+    <string name="settings_section_sync">同步</string>
+    <string name="settings_interval_title">背景重新整理間隔</string>
+    <string name="settings_interval_subtitle">在 Doze 或省電模式下，Android 可能降低重新整理頻率。</string>
+    <string name="settings_section_overview">總覽</string>
+    <string name="settings_show_tier_title">顯示訂閱方案</string>
+    <string name="settings_show_tier_subtitle">在清單的服務商名稱旁顯示 Plus、Pro、Max</string>
+    <string name="settings_section_display">顯示</string>
+    <string name="settings_percent_display_title">百分比顯示方式</string>
+    <string name="settings_percent_display_subtitle">顯示剩餘量或已用量。套用於整個 App 和所有小工具。</string>
+    <string name="settings_preview">預覽</string>
+    <string name="settings_display_preview_sample">%1$s · %2$s</string>
+    <string name="settings_overview_layout_title">版面配置</string>
+    <string name="settings_overview_layout_subtitle">清單會列出每個帳號的所有週期；圓環則每個帳號顯示一個，與圓環小工具相同。</string>
+    <string name="settings_overview_list">清單</string>
+    <string name="settings_overview_dials">圓環</string>
+    <string name="settings_section_notifications">通知</string>
+    <string name="settings_notifications_allowed">已允許通知</string>
+    <string name="settings_notifications_not_allowed">未允許通知</string>
+    <string name="settings_notifications_blocked_note">允許通知前不會顯示任何提醒。你的提醒偏好設定會保留。</string>
+    <string name="settings_allow_notifications">允許通知</string>
+    <string name="settings_open_notification_settings">開啟通知設定</string>
+    <string name="settings_notify_below_left_title">剩餘低於 %1$s</string>
+    <string name="settings_notify_above_used_title">已用超過 %1$s</string>
+    <string name="settings_notify_first_left_subtitle">額度首次剩不到五分之一時，通知一次</string>
+    <string name="settings_notify_first_used_subtitle">額度首次用超過五分之四時，通知一次</string>
+    <string name="settings_notify_second_subtitle">額度吃緊時再通知一次，即使已發過 %1$s 警告</string>
+    <string name="settings_notify_exhausted_title">額度用完</string>
+    <string name="settings_notify_exhausted_subtitle">某個週期的額度完全用盡時</string>
+    <string name="settings_notify_reset_credit_title">有可用的重置券</string>
+    <string name="settings_notify_reset_credit_subtitle">當 Codex 回報有可用的速率限制重置券時</string>
+    <string name="settings_notify_reset_approaching_title">即將重置</string>
+    <plurals name="settings_notify_reset_approaching_subtitle">
+        <item quantity="other">週期重置前約 %1$d 分鐘</item>
+    </plurals>
+    <string name="settings_notify_credit_expiring_title">未使用的重置券即將到期</string>
+    <string name="settings_notify_credit_expiring_subtitle">未使用的 Codex 重置券將在 24 小時內到期時通知我。重置券可用來重置符合資格的用量上限。</string>
+    <string name="settings_notify_auth_expired_title">登入已過期</string>
+    <string name="settings_notify_auth_expired_subtitle">帳號需要重新連結時</string>
+    <string name="settings_section_thresholds">門檻值</string>
+    <string name="settings_thresholds_note">狀態依剩餘百分比判定。</string>
+    <string name="settings_threshold_above">高於 %1$s</string>
+    <string name="settings_threshold_range">%1$s–%2$s</string>
+    <string name="settings_section_diagnostics">診斷</string>
+    <string name="settings_diag_accounts">帳號</string>
+    <string name="settings_diag_last_sync">上次同步成功</string>
+    <string name="settings_diag_last_attempt">上次嘗試同步</string>
+    <string name="settings_diag_widgets_repainted">小工具上次重繪</string>
+    <string name="settings_diag_sync_interval">同步間隔</string>
+    <string name="settings_diag_interval_value">%1$d 分鐘</string>
+    <string name="settings_diag_never">從未</string>
+    <string name="settings_diag_just_now">剛剛</string>
+    <string name="settings_diag_ago">%1$s前</string>
+    <string name="settings_diag_note">診斷資訊刻意不包含權杖、帳號識別碼和服務商的原始回應。</string>
+    <string name="settings_background_title">背景重新整理</string>
+    <string name="settings_background_body">小工具顯示的是上次背景重新整理取得的資料。執行頻率由 Android 決定，以下是此 App 目前的相關設定。</string>
+    <string name="settings_background_use">背景使用</string>
+    <string name="settings_background_restricted">受限制</string>
+    <string name="settings_background_allowed">已允許</string>
+    <string name="settings_battery_optimisation">電池最佳化</string>
+    <string name="settings_battery_on">開啟（重新整理可能延後）</string>
+    <string name="settings_battery_off">關閉</string>
+    <string name="settings_standby_bucket">待命值區</string>
+    <string name="settings_standby_active">使用中</string>
+    <string name="settings_standby_working_set">工作集</string>
+    <string name="settings_standby_frequent">經常使用</string>
+    <string name="settings_standby_rare">很少使用</string>
+    <string name="settings_standby_restricted">受限制</string>
+    <string name="settings_standby_unknown">未知</string>
+    <string name="settings_background_held_back">此裝置正在限制背景重新整理，小工具資料可能落後數小時。允許 AI 額度 在背景使用即可解決。</string>
+    <string name="settings_open_battery_settings">開啟電池設定</string>
+
+    <!-- Icon pickers -->
+    <string name="settings_section_app_icon">App 圖示</string>
+    <string name="app_icon_default">預設</string>
+    <string name="app_icon_gauge_coin">儀表硬幣</string>
+    <string name="app_icon_gauge">儀表</string>
+    <string name="app_icon_hourglass">沙漏</string>
+    <string name="app_icon_refresh_ring">循環圓環</string>
+    <string name="app_icon_battery">電池</string>
+    <string name="settings_section_provider_icons">服務商圖示</string>
+    <string name="settings_provider_icon_title">%1$s 圖示</string>
+
+    <!-- Actions shared by several screens. -->
+    <string name="action_choose">選擇</string>
+    <string name="action_done">完成</string>
+
+    <!-- Window rows (ui/components/UsageComponents.kt). -->
+    <string name="window_label_five_hour">5 小時額度</string>
+    <string name="window_label_weekly">每週</string>
+    <string name="window_label_monthly">每月</string>
+    <string name="window_label_session">工作階段</string>
+    <string name="window_label_included_allowance">方案內含額度</string>
+    <string name="usage_segment_legend">%1$s 用量：%2$s</string>
+    <string name="usage_breakdown">用量明細</string>
+    <string name="usage_conflicting_availability">剩餘值仍大於零，但服務商回報此額度已被封鎖。</string>
+
+    <!-- More shared actions. -->
+    <string name="action_retry">重試</string>
+
+    <!-- Overview screen and account cards. -->
+    <string name="overview_add_account">新增帳號</string>
+    <string name="overview_section_credits">餘額</string>
+    <string name="overview_no_credits">尚未追蹤任何預付餘額。</string>
+    <string name="overview_add_credit">新增預付餘額</string>
+    <string name="overview_credit_collapse">收合</string>
+    <string name="overview_credit_expand">展開預付餘額</string>
+    <string name="overview_credit_low_balance">餘額偏低：%1$s</string>
+    <string name="overview_credit_hint">%1$s %2$s</string>
+    <plurals name="overview_credit_count">
+        <item quantity="other">餘額 · %1$d 筆</item>
+    </plurals>
+    <string name="settings_credit_layout_title">餘額帳號</string>
+    <string name="settings_credit_layout_subtitle">一般模式列出各筆餘額；精簡模式顯示筆數，以及低於門檻最多的那筆餘額。</string>
+    <string name="settings_credit_normal">一般</string>
+    <string name="settings_credit_compact">精簡</string>
+    <string name="settings_overview_show_first_title">優先顯示</string>
+    <string name="settings_overview_show_first_subtitle">選擇總覽最上方顯示的區塊。</string>
+    <string name="settings_overview_usage_providers">用量服務商</string>
+    <string name="settings_show_credits_title">顯示餘額</string>
+    <string name="settings_show_credits_subtitle">在總覽中隱藏預付餘額，但不移除。</string>
+    <string name="credit_manage">管理餘額帳號</string>
+    <plurals name="overview_need_attention">
+        <item quantity="other">%1$d 個需留意</item>
+    </plurals>
+    <string name="overview_all_have_room">所有帳號額度充足</string>
+    <string name="overview_claim_next_reset">%1$s · 下次重置 %2$s</string>
+    <string name="overview_next_reset">下次重置 %1$s</string>
+    <string name="overview_no_accounts_yet">尚無帳號</string>
+    <string name="overview_loading_usage">正在載入用量</string>
+    <string name="overview_filter_all">全部</string>
+    <string name="overview_filter_attention">需留意</string>
+    <string name="overview_filter_resets_today">今天重置</string>
+    <string name="overview_no_match">沒有符合此篩選條件的帳號。</string>
+    <string name="overview_headline_caption">醒目顯示的那一行是帳號的主要指標。</string>
+    <string name="overview_sign_in_expired">登入已過期 · 顯示上次資料</string>
+    <string name="overview_headline_spoken">主要指標：%1$s</string>
+    <string name="overview_mode_left" formatted="false">剩餘 %</string>
+    <string name="overview_mode_used" formatted="false">已用 %</string>
+    <string name="overview_empty_title">目前沒有可監控的項目</string>
+    <string name="overview_no_usage_accounts_title">尚無用量帳號</string>
+    <string name="overview_empty_body">新增 AI 訂閱，即可在此查看額度與重置時間。登入資訊只儲存在此裝置。</string>
+    <string name="overview_track_credit">追蹤預付餘額</string>
+    <string name="overview_refreshing">重新整理中…</string>
+    <string name="overview_refresh_usage">重新整理用量</string>
+    <string name="overview_dials_caption">每個圓環顯示帳號的主要指標。點一下可查看所有週期與重置時間。</string>
+    <string name="overview_dial_account_number">帳號 %1$d</string>
+    <string name="overview_dial_headline_line">%1$s · %2$s</string>
+    <string name="overview_no_usage_data">尚無用量資料</string>
+    <string name="status_reconnect">重新連結</string>
+    <string name="restricted_windows">受限：%1$s</string>
+    <string name="reset_credits_title">重置券</string>
+    <string name="reset_credits_available_count">%1$d 張可用</string>
+    <string name="error_partial_update">%1$s · 僅部分更新</string>
+    <string name="error_showing_last_known">%1$s · 顯示上次資料</string>
+
+    <!-- Resets screen. The day pattern is a DateTimeFormatter pattern. -->
+    <string name="resets_title">重置</string>
+    <string name="resets_none_upcoming">沒有即將到來的重置</string>
+    <string name="resets_upcoming_count">%1$d 個即將重置</string>
+    <string name="resets_empty">帳號完成同步且服務商回報重置時間後，就會顯示在這裡。</string>
+    <string name="resets_row_description">%1$s，%2$s，%3$s，%4$s，%5$s後重置</string>
+    <string name="resets_today">今天</string>
+    <string name="resets_tomorrow">明天</string>
+    <string name="resets_day_pattern">M月d日 EEEE</string>
+
+    <!-- Account storage read recovery. -->
+    <string name="storage_error_title">無法讀取帳號</string>
+    <string name="storage_error_body">無法讀取此裝置上儲存的帳號，請再試一次。</string>
+    <string name="storage_error_retry">再試一次</string>
+
+    <!-- Account detail. -->
+    <string name="account_unavailable">此帳號已不存在。</string>
+    <string name="account_back_to_overview">返回總覽</string>
+    <string name="account_remove_body">儲存在此裝置的憑證將被刪除。服務商端不受影響，你隨時可以重新新增此帳號。</string>
+    <string name="account_last_attempt_just_now">上次嘗試：剛剛</string>
+    <string name="account_last_attempt_ago">上次嘗試：%1$s前</string>
+    <string name="account_reconnect">重新連結帳號</string>
+    <string name="account_detail_partial">目前顯示本次更新取得的數值；部分額度無法重新整理。</string>
+    <string name="account_detail_no_measurement">尚未載入任何用量資料。</string>
+    <string name="account_detail_last_loaded">以下是上次成功載入的數值。</string>
+    <string name="account_section_limits">額度</string>
+    <string name="account_section_account">帳號</string>
+    <string name="account_notifications_title">通知</string>
+    <string name="account_notifications_subtitle">此帳號的額度、重置與重置券提醒。無論開啟與否，數值都會持續更新。</string>
+    <string name="account_refresh_now">立即重新整理</string>
+    <string name="account_remove">移除帳號</string>
+    <string name="account_remove_title">要移除帳號嗎？</string>
+    <string name="account_remove_confirm">移除</string>
+    <string name="reset_credits_none_available">沒有可用的重置券</string>
+    <string name="reset_credits_none_apply">目前沒有適用於現有額度的重置券</string>
+    <string name="reset_credits_expires_in">%1$s後到期</string>
+    <string name="reset_credits_empty_hint">方案發放重置券時會顯示在這裡</string>
+    <string name="reset_credits_reset_limit">重置額度</string>
+    <string name="reset_credits_confirm_title">要使用重置券嗎？</string>
+    <string name="reset_credits_confirm_body">這會用掉 1 張重置券，且無法復原。速率限制將立即重置。</string>
+    <string name="reset_credits_confirm_action">使用</string>
+
+    <!-- More shared actions. -->
+    <string name="action_cancel">取消</string>
+
+    <!-- Add-account flow. -->
+    <string name="add_account_title">新增帳號</string>
+    <string name="add_pick_intro">每個服務商都可以連結多個帳號。</string>
+    <string name="add_region_title">%1$s 地區</string>
+    <string name="add_region_body">金鑰與登入僅適用於核發它的服務。請選擇你帳號所在的服務。</string>
+    <string name="add_starting">正在連線至 %1$s…</string>
+    <string name="add_enter_code">輸入此代碼</string>
+    <string name="add_code_body">瀏覽器即將開啟 %1$s。請在該頁面貼上代碼，此 App 不會看到你的密碼。</string>
+    <string name="add_code_copied">已複製到剪貼簿</string>
+    <string name="add_code_tap_to_copy">點一下代碼即可複製</string>
+    <string name="add_copy_code">複製代碼</string>
+    <string name="add_open_page">開啟網頁</string>
+    <string name="add_waiting">等待授權中…</string>
+    <string name="add_use_api_key_instead">改用 API 金鑰</string>
+    <string name="add_paste_key_title">貼上你的 %1$s 金鑰</string>
+    <string name="add_api_key_label">API 金鑰</string>
+    <string name="add_connect">連結</string>
+    <string name="add_open_console">開啟主控台</string>
+    <string name="add_browser_wait">請在瀏覽器完成登入，完成後會直接返回這裡。</string>
+    <string name="add_browser_not_returning">瀏覽器沒有跳回來？改用代碼登入：在服務商網頁輸入代碼即可，不需重新導向。</string>
+    <string name="add_use_device_code">使用裝置代碼</string>
+    <string name="add_open_page_again">重新開啟網頁</string>
+    <string name="add_connected">已連結</string>
+    <string name="add_now_monitored">已開始監控 %1$s。</string>
+    <string name="add_signin_failed">登入失敗</string>
+    <string name="add_try_again">再試一次</string>
+    <string name="add_use_api_key">使用 API 金鑰</string>
+    <string name="add_use_browser">使用瀏覽器</string>
+    <string name="add_hint_browser">透過瀏覽器登入</string>
+    <string name="add_hint_device_code">使用裝置代碼登入</string>
+    <string name="add_hint_google">使用 Google 登入</string>
+    <string name="add_hint_api_key">貼上 API 金鑰</string>
+
+    <!-- More shared actions. -->
+    <string name="action_back">返回</string>
+
+    <!-- Add-credit flow. -->
+    <string name="credit_add_title">新增預付餘額</string>
+    <string name="credit_added">已新增</string>
+    <string name="credit_now_tracked">已開始追蹤 %1$s。</string>
+    <string name="credit_add_intro">追蹤 API 金鑰的預付餘額。金鑰會先向服務商驗證再儲存，且只存放在此裝置的 Keystore。</string>
+    <string name="credit_open">開啟</string>
+    <string name="credit_open_key_page_description">開啟 %1$s 金鑰頁面</string>
+    <string name="credit_connect_title">連結 %1$s</string>
+    <string name="credit_region_hint">金鑰僅適用於核發它的服務。請選擇你帳號所在的服務。</string>
+    <string name="credit_name_label">名稱（選填）</string>
+    <string name="credit_team_label">團隊 ID</string>
+    <string name="credit_team_hint_xai">僅在金鑰未綁定單一團隊時需要填寫。</string>
+    <string name="credit_team_hint_vercel">選填。你的 Vercel 團隊 ID；當金鑰或權杖涵蓋多個團隊時需要填寫。</string>
+    <string name="credit_threshold_label">低餘額門檻（選填）</string>
+    <string name="credit_threshold_supporting">預設為 5，CNY 為 35。低於此值即顯示餘額偏低。</string>
+    <string name="credit_checking">檢查中…</string>
+    <string name="credit_check_and_add">檢查並新增</string>
+    <string name="credit_error_threshold">低餘額門檻必須是大於零的數字。</string>
+    <string name="credit_error_save">無法將金鑰儲存在此裝置。</string>
+
+    <!-- Credit detail and credit cards. -->
+    <string name="credit_unavailable">此餘額帳號已不存在。</string>
+    <string name="credit_remove_body">金鑰將從此裝置刪除，但不會在服務商端撤銷。若金鑰可能已外洩，請到服務商主控台撤銷。</string>
+    <string name="credit_edit">編輯</string>
+    <string name="credit_detail_name_label">名稱</string>
+    <string name="credit_detail_threshold_label">低餘額門檻</string>
+    <string name="credit_threshold_invalid">請輸入大於零的數字，或留空使用預設值。</string>
+    <string name="credit_threshold_blank">留空使用預設值：5，CNY 為 35。</string>
+    <string name="credit_save">儲存</string>
+    <string name="credit_remove">移除餘額帳號</string>
+    <string name="credit_remove_title">要移除餘額帳號嗎？</string>
+    <string name="credit_no_balance">尚未讀取到餘額</string>
+    <string name="credit_showing_last_known">%1$s · 顯示上次餘額</string>
+    <string name="credit_of_total">共 %1$s</string>
+
+    <!-- Messages the shared view model raises. -->
+    <string name="message_icon_save_failed">無法儲存圖示選擇，請再試一次。</string>
+    <string name="message_pin_refused_full">無法釘選帳號：已釘選 %1$d 個，請先取消釘選一個。</string>
+    <string name="message_pin_refused_gone">無法釘選帳號：此帳號已移除。</string>
+    <string name="message_refresh_failed">重新整理失敗</string>
+    <string name="message_refresh_partly_failed">%2$d 個帳號中有 %1$d 個重新整理失敗</string>
+    <string name="message_reset_applied">額度已重置</string>
+    <string name="message_reset_requested">已送出重置要求，下次重新整理時會顯示新額度</string>
+    <string name="message_reset_failed">無法重置額度</string>
+    <string name="message_changes_save_failed">無法儲存變更，請再試一次。</string>
+    <string name="message_credit_remove_failed">無法移除餘額帳號，請再試一次。</string>
+
+    <!-- Navigation tabs. -->
+    <string name="tab_overview">總覽</string>
+    <string name="tab_resets">重置</string>
+    <string name="tab_settings">設定</string>
+
+    <!-- Sign-in keep-alive notification. -->
+    <string name="signin_channel_name">登入</string>
+    <string name="signin_notification_title">登入中</string>
+    <string name="signin_notification_body">正在完成登入… 若瀏覽器停住不動，請返回 AI 額度。</string>
+    <string name="signin_timeout_body">請返回 AI 額度 完成登入</string>
+
+    <!-- Widget picker names and configuration screen titles. -->
+    <string name="widget_label_usage_summary">用量摘要</string>
+    <string name="widget_label_usage_bars">用量長條</string>
+    <string name="widget_label_account_rings">帳號圓環</string>
+    <string name="widget_label_mini_rings">迷你圓環</string>
+    <string name="widget_label_credits">餘額</string>
+
+    <!-- Usage widgets. -->
+    <string name="widget_refresh">重新整理用量</string>
+    <string name="widget_next_reset">下次重置</string>
+    <string name="widget_sync_issue">同步問題</string>
+    <string name="widget_account">帳號</string>
+    <plurals name="widget_accounts_count">
+        <item quantity="other">%1$d 個帳號</item>
+    </plurals>
+    <string name="widget_status_ok">正常</string>
+    <string name="widget_status_fair">尚可</string>
+    <string name="widget_status_low">偏低</string>
+    <string name="widget_status_out">用完</string>
+    <string name="widget_status_stale">過舊</string>
+    <string name="widget_status_error">錯誤</string>
+    <string name="widget_status_unknown">未知</string>
+    <string name="widget_status_limited">受限</string>
+    <string name="widget_no_matching_accounts_edit">沒有符合的帳號。請編輯此小工具選擇帳號。</string>
+    <string name="widget_no_matching_accounts">沒有符合的帳號</string>
+    <string name="widget_no_provider_account">尚未連結 %1$s 帳號。請在 App 中新增。</string>
+    <string name="widget_reconnect_account">重新連結帳號</string>
+    <string name="widget_update_failed_last_known">更新失敗 · 顯示上次資料</string>
+    <string name="widget_data_out_of_date">資料已過舊</string>
+    <string name="widget_some_limits_not_updated">部分額度無法更新</string>
+    <string name="widget_ring_out_partial">用完 · 部分更新</string>
+    <string name="widget_ring_partial">部分更新</string>
+    <string name="widget_ring_limited">受限：%1$s</string>
+    <string name="widget_ring_quota_unknown">額度未知</string>
+    <string name="widget_ring_no_reset">無重置時間</string>
+    <string name="widget_ring_desc_reconnect">需要重新連結</string>
+    <string name="widget_ring_desc_partial">部分額度無法更新</string>
+    <string name="widget_ring_desc_limited">受限：%1$s</string>
+
+    <!-- Credits widget. -->
+    <string name="widget_credits_empty">沒有預付餘額。請在 App 中新增。</string>
+    <string name="widget_credits_more">+%1$d 筆</string>
+    <string name="widget_credits_refresh_failed">重新整理失敗</string>
+    <string name="widget_credits_unreadable">無法讀取</string>
+    <string name="widget_credits_refresh_failed_reason">重新整理失敗：%1$s</string>
+    <string name="widget_credits_not_read">尚未讀取</string>
+    <string name="widget_credits_compact_not_read">未讀取</string>
+    <string name="widget_credits_compact_unreadable">讀取錯誤</string>
+    <string name="widget_credits_compact_refresh_failed">更新錯誤</string>
+    <string name="widget_credits_out_of_date">資料過舊 · %1$s</string>
+    <string name="credit_spent_this_month">本月已花費 %1$s</string>
+
+    <!-- Widget configuration. -->
+    <string name="widget_config_load_failed">無法載入此小工具，請再試一次。</string>
+    <string name="widget_config_save_failed">無法儲存小工具，請再試一次。</string>
+    <string name="widget_config_save">儲存小工具</string>
+    <string name="widget_config_saving">儲存中…</string>
+    <string name="widget_config_section_content">小工具內容</string>
+    <string name="widget_config_most_critical_title">最緊急</string>
+    <string name="widget_config_most_critical_subtitle">自動顯示目前最需要留意的項目</string>
+    <string name="widget_config_closest_resets_title">最快重置</string>
+    <string name="widget_config_closest_resets_subtitle">自動顯示下一個要重置的帳號</string>
+    <string name="widget_config_all_accounts_title">所有帳號</string>
+    <string name="widget_config_all_accounts_subtitle">排序與總覽相同</string>
+    <string name="widget_config_section_provider">單一服務商</string>
+    <string name="widget_config_provider_accounts">所有 %1$s 帳號</string>
+    <string name="widget_config_custom_title">自訂</string>
+    <string name="widget_config_custom_subtitle">選擇帳號並拖曳排序</string>
+    <string name="widget_config_show_account">顯示 %1$s</string>
+    <string name="widget_config_move_up">上移 %1$s</string>
+    <string name="widget_config_move_down">下移 %1$s</string>
+    <string name="widget_config_move">移動 %1$s</string>
+    <string name="widget_config_section_account">單一帳號</string>
+    <string name="widget_config_background_title">背景</string>
+    <string name="widget_config_background_subtitle">此小工具面板的顏色與不透明度</string>
+    <string name="widget_config_background_choice">%1$s背景</string>
+    <string name="widget_config_opacity_transparent">不透明度 · 透明</string>
+    <string name="widget_config_opacity_percent">不透明度 · %1$d%%</string>
+    <string name="widget_config_opacity_description">背景不透明度</string>
+    <string name="widget_config_text_title">文字</string>
+    <string name="widget_config_text_note">「自動」會依上方顏色調整對比，適用任何不透明度。若會透出桌布，請自行選擇淺色或深色。</string>
+    <string name="widget_config_tone_auto">自動</string>
+    <string name="widget_config_tone_light">淺色</string>
+    <string name="widget_config_tone_dark">深色</string>
+    <string name="widget_config_display_hint">剩餘或已用依「設定 › 顯示」而定，與總覽相同。</string>
+    <string name="widget_config_preview_title">預覽 · 已選 %1$d 個</string>
+    <string name="widget_config_preview_empty">選擇帳號即可預覽小工具</string>
+    <string name="widget_color_charcoal">炭灰色</string>
+    <string name="widget_color_black">黑色</string>
+    <string name="widget_color_graphite">石墨色</string>
+    <string name="widget_color_navy">海軍藍</string>
+    <string name="widget_color_plum">梅紫色</string>
+    <string name="widget_color_forest">森林綠</string>
+    <string name="widget_color_terracotta">赤陶色</string>
+    <string name="widget_color_cream">奶油色</string>
+    <string name="widget_color_light_grey">淺灰色</string>
+    <string name="widget_color_white">白色</string>
+
+    <!-- Sentences of the model and provider layers. -->
+    <string name="credit_key_hint_openrouter">查詢帳號餘額請用管理金鑰；任一 API 金鑰則可查詢該金鑰本身的上限。</string>
+    <string name="credit_key_hint_deepseek">DeepSeek API 金鑰。</string>
+    <string name="credit_key_hint_moonshot">Moonshot 平台的 API 金鑰（非 Kimi Code 金鑰）。</string>
+    <string name="credit_key_hint_xai">xAI 管理金鑰（console.x.ai、Settings、Management Keys），非推論金鑰。</string>
+    <string name="credit_key_hint_fal">具備 billing:usage:read 權限範圍（BILLING 預設組合）的 fal 金鑰，非推論金鑰。</string>
+    <string name="credit_key_hint_novita">Novita API 金鑰。</string>
+    <string name="credit_key_hint_vercel">AI Gateway API 金鑰（vck_…）或 Vercel 存取權杖。</string>
+    <string name="credit_key_hint_deepinfra">DeepInfra API 金鑰。</string>
+    <string name="credit_key_hint_tokenrouter">管理金鑰，非推論金鑰。</string>
+    <string name="credit_key_hint_ollama">Ollama API 金鑰（ollama.com/settings/keys）。</string>
+    <string name="credit_region_china">中國（moonshot.cn，CNY）</string>
+    <string name="credit_region_international">國際（moonshot.ai，USD）</string>
+    <string name="credit_unavailable_no_balance_endpoint">沒有可供 API 金鑰查詢餘額的端點</string>
+    <string name="region_kimi_china">中國（kimi.com）</string>
+    <string name="region_kimi_international">國際（kimi.ai）</string>
+    <string name="region_zai_china">中國（bigmodel.cn）</string>
+    <string name="region_zai_international">國際（z.ai）</string>
+    <string name="region_minimax_china">中國（minimaxi.com）</string>
+    <string name="region_minimax_international">國際（minimax.io）</string>
+    <string name="add_api_key_hint_zai">在 Z.ai 主控台建立金鑰並貼到這裡。金鑰只儲存在此裝置，與其他帳號使用同一個加密儲存區。</string>
+    <string name="add_api_key_hint_kimi">在 Kimi Code 主控台建立金鑰並貼到這裡。金鑰只儲存在此裝置，與其他帳號使用同一個加密儲存區。</string>
+    <string name="add_api_key_hint_opencode">在 OpenCode 主控台建立 OpenCode Go 金鑰並貼到這裡。金鑰只儲存在此裝置，與其他帳號使用同一個加密儲存區。</string>
+    <string name="add_api_key_hint_ollama">在 Ollama 帳號（ollama.com/settings/keys）建立金鑰並貼到這裡。金鑰只儲存在此裝置，與其他帳號使用同一個加密儲存區。</string>
+    <string name="add_api_key_hint_minimax">在 MiniMax 主控台建立 MiniMax 金鑰並貼到這裡。金鑰只儲存在此裝置，與其他帳號使用同一個加密儲存區。</string>
+    <string name="credit_balance_key_limit">金鑰上限</string>
+    <string name="credit_balance_daily_key_limit">金鑰每日上限</string>
+    <string name="credit_balance_weekly_key_limit">金鑰每週上限</string>
+    <string name="credit_balance_monthly_key_limit">金鑰每月上限</string>
+    <string name="credit_balance_no_limit">無上限</string>
+    <string name="credit_balance_unavailable">無法取得</string>
+    <string name="credit_balance_used">已用：%1$s</string>
+    <string name="credit_balance_spent">已花費：儲值金 %1$s、代金券 %2$s</string>
+    <string name="credit_balance_token_pass">Token Pass</string>
+    <string name="credit_balance_prepaid">預付餘額</string>
+    <string name="credit_balance_purchased">已購買</string>
+    <string name="credit_error_rejected">金鑰遭拒（HTTP %1$d）。請確認金鑰類型是否正確。</string>
+    <string name="credit_error_malformed">服務商回應的格式此 App 無法解讀（%1$s）。</string>
+    <string name="credit_error_unavailable">無法讀取餘額（%1$s）。</string>
+    <string name="credit_error_xai_no_prepaid">此團隊沒有 xAI 預付餘額（HTTP 404）。請確認團隊 ID，以及該團隊是否採預付制。</string>
+    <string name="credit_error_team_required">此 xAI 金鑰未綁定單一團隊。請輸入 console.x.ai 上的團隊 ID。</string>
+    <string name="credit_error_vercel_team">Vercel 拒絕此金鑰（HTTP 403）。請輸入金鑰所屬的團隊 ID。</string>
+    <string name="credit_error_missing_scope">此金鑰缺少 account:read 權限範圍。</string>
+    <string name="credit_error_no_key">未輸入金鑰。</string>
+
+    <!-- Failure sentences the sync layer and providers store in English. -->
+    <string name="stored_sign_in_expired">登入已過期，請重新連結此帳號</string>
+    <string name="stored_access_denied">此帳號存取遭拒</string>
+    <string name="stored_rate_limited">請求過於頻繁，已暫停自動重新整理。可手動重新整理再試一次。</string>
+    <string name="stored_rate_limit_request">請求過於頻繁，請稍後再試。</string>
+    <string name="stored_server_trouble">服務商發生問題（%1$d）</string>
+    <string name="stored_offline">沒有網路連線</string>
+    <string name="stored_malformed">服務商回應異常</string>
+    <string name="stored_login_cancelled">登入已取消</string>
+    <string name="stored_refresh_failed">重新整理失敗</string>
+    <string name="stored_unexpected">重新整理時發生未預期的錯誤</string>
+    <string name="stored_dns">無法解析 %1$s。請檢查網路連線，或是否被 DNS 過濾器封鎖。</string>
+    <string name="stored_connect">無法連線至 %1$s。</string>
+    <string name="stored_timeout">%1$s 回應逾時。</string>
+    <string name="stored_tls">無法與 %1$s 建立安全連線。</string>
+    <string name="stored_interrupted">與 %1$s 的連線中斷。</string>
+    <string name="stored_quota_malformed">部分額度數值無法讀取，僅顯示可取得的用量。</string>
+    <string name="stored_reset_credits">無法重新整理重置券</string>
+    <string name="stored_billing_auth">某個帳務資料來源拒絕驗證，部分用量無法重新整理。</string>
+    <string name="stored_billing_failed">某個帳務資料來源無法重新整理，僅顯示已取得的用量。</string>
+    <string name="stored_billing_malformed">部分帳務數值無法讀取，僅顯示可取得的用量。</string>
+    <string name="stored_credit_unreadable">無法從裝置讀取金鑰。</string>
+
+    <!-- Usage alerts notification channel. -->
+    <string name="notification_channel_name">用量提醒</string>
+    <string name="notification_channel_description">額度偏低、額度用完與可用的重置券</string>
+    <plurals name="notification_title_count">
+        <item quantity="other">%d 則用量提醒</item>
+    </plurals>
+    <string name="notification_more">+%1$d 則</string>
+
+    <!-- Status icons for pinned accounts. -->
+    <string name="status_icon_channel_name">狀態列圖示</string>
+    <string name="status_icon_channel_description">顯示每個釘選帳號的數值，無音效或震動</string>
+    <!-- %1$s is the figure with its percent sign, %2$s the side word. -->
+    <string name="status_icon_text_figure">%2$s %1$s</string>
+    <string name="status_icon_text_figure_outdated">%2$s %1$s，資料可能過舊</string>
+    <string name="status_icon_text_unknown">未回報百分比</string>
+    <string name="status_icon_text_reconnect">需要重新連結</string>
+    <string name="status_icon_text_refresh_failed">重新整理失敗</string>
+    <string name="settings_section_status_icons">狀態列圖示</string>
+    <string name="settings_status_icons_switch">顯示狀態列圖示</string>
+    <string name="settings_status_icons_subtitle">在時鐘旁以小圖示顯示帳號數值，每次重新整理後更新</string>
+    <string name="settings_status_icons_blocked">需先允許通知，才能顯示狀態列圖示。</string>
+    <string name="settings_status_icons_allowed">可以顯示狀態列圖示。</string>
+    <string name="settings_status_icons_category_blocked">狀態列圖示的通知類別已關閉，因此無法顯示。</string>
+    <string name="settings_status_icons_open_category">開啟類別設定</string>
+    <string name="settings_status_icons_choose">釘選的帳號</string>
+    <string name="settings_status_icons_pinned_count">已釘選 %1$d/%2$d 個</string>
+    <string name="settings_status_icons_pin">釘選 %1$s</string>
+    <string name="settings_status_icons_pin_full">釘選 %1$s。上限 %2$d 個，目前已釘選 %2$d 個，請先取消釘選一個。</string>
+    <string name="settings_status_icons_no_accounts">新增帳號後即可顯示其圖示。</string>
+    <string name="settings_status_icons_note">可容納的圖示數量由 Android 決定，是否顯示則由通知設定控制。</string>
+
+    <!-- Page the browser shows after the sign-in redirect. -->
+    <string name="loopback_signed_in">已登入</string>
+    <string name="loopback_sign_in_failed">登入失敗</string>
+    <string name="loopback_close_tab">你可以關閉此分頁，返回 AI 額度。</string>
+    <string name="loopback_no_code">未收到授權碼。</string>
+
+    <!-- Provider icon style words. -->
+    <string name="icon_style_color">彩色</string>
+    <string name="icon_style_monochrome">單色</string>
+    <string name="icon_style_wordmark">文字標誌</string>
+    <string name="icon_label_with_style">%1$s · %2$s</string>
+
+    <!-- Claude Code figure. -->
+    <string name="settings_animate_claude_code_title">Claude Code 圖示動畫</string>
+    <string name="settings_animate_claude_code_subtitle">在總覽和帳號詳情中隨 Claude 用量變化。Android 開啟「移除動畫」時停用。</string>
+</resources>

@@ -62,3 +62,9 @@ docs/agents/triage-labels.md
 # one of them holds a 45 MB framework.jar that a careless `git add -A` would stage.
 /.omp-work/
 /.claude-work/
+
+# Published files: written by release/publish.sh, never committed.
+release/site/*.apk
+release/site/update.json
+release/site/.vercel/
+.vercel/

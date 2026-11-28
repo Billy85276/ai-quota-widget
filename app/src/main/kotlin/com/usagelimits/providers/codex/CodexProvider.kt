@@ -54,7 +54,7 @@ class CodexProvider(
 ) : UsageProvider, DeviceCodeLoginCapable {
 
     override val providerId = ProviderId.CODEX
-    override val supportsResetCredits = true
+    override val supportsResetCredits = !com.usagelimits.aiquota.AiQuotaFeatures.SLIM
 
     // The browser flow's half-open state, held across the round-trip like Claude's: in memory
     // only, never persisted or logged, cleared the moment the redirect comes back.

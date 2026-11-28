@@ -108,6 +108,11 @@ fun SettingsScreen(
     ) {
         item { ScreenTitle(stringResource(R.string.settings_title)) }
 
+        item { com.usagelimits.aiquota.AiQuotaSettings() }
+
+        // Sections this fork hides stay in place so that upstream changes merge.
+        val upstream = !com.usagelimits.aiquota.AiQuotaFeatures.SLIM
+        if (upstream) {
         item { SectionHeader(stringResource(R.string.settings_section_appearance)) }
         item { AppearanceSettings(settings, onTextFontChange, onFigureFontChange, onAppThemeChange) }
 
@@ -119,6 +124,7 @@ fun SettingsScreen(
                 claudeAccountId = claude?.account?.localId, onChoose = onProviderIconChange)
         }
         item { AppIconSettings() }
+        }
         item { SectionHeader(stringResource(R.string.settings_section_sync)) }
         item {
             UsageCard {
@@ -149,6 +155,7 @@ fun SettingsScreen(
 
         item(key = "display-heading") { SectionHeader(stringResource(R.string.settings_section_display)) }
         item { DisplaySettings(settings.percentDisplay, onPercentDisplayChange) }
+        if (upstream) {
         item(key = "overview-heading") { SectionHeader(stringResource(R.string.settings_section_overview)) }
         item {
             OverviewSettings(settings, onOverviewLayoutChange, onShowTier, onOverviewCreditLayoutChange,
@@ -274,6 +281,9 @@ fun SettingsScreen(
             }
         }
 
+        }
+
+        if (upstream) {
         item { SectionHeader(stringResource(R.string.settings_section_diagnostics)) }
         item {
             val now = System.currentTimeMillis()
@@ -294,8 +304,15 @@ fun SettingsScreen(
                 )
             }
         }
+        }
         item { BackgroundRefreshCard() }
-        item { TextAction("GitHub · ZepiGit", { uriHandler.openUri("https://github.com/ZepiGit") }, color = UsageColors.Muted) }
+        item {
+            TextAction(
+                stringResource(R.string.aiq_based_on),
+                { uriHandler.openUri("https://github.com/ZepiGit/Usage-Limit-Viewer-Mobile") },
+                color = UsageColors.Muted,
+            )
+        }
     }
 }
 

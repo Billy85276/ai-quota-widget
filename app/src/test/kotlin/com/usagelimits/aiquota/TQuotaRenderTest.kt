@@ -1,0 +1,147 @@
+package com.usagelimits.aiquota
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
+import androidx.glance.appwidget.GlanceRemoteViews
+import androidx.test.core.app.ApplicationProvider
+import com.usagelimits.core.database.AccountUsage
+import com.usagelimits.core.model.PercentDisplay
+import com.usagelimits.core.model.ProviderAccount
+import com.usagelimits.core.model.ProviderId
+import com.usagelimits.core.model.SnapshotStatus
+import com.usagelimits.core.model.UsageScope
+import com.usagelimits.core.model.UsageSnapshot
+import com.usagelimits.core.model.UsageWindow
+import com.usagelimits.core.model.WindowCategory
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import kotlin.math.roundToInt
+
+/**
+ * Renders the T-shaped widget the way a launcher would, at the sizes it can be given, checks that
+ * no text is cut off, and writes a picture of each when -PcaptureDir is set.
+ */
+@OptIn(ExperimentalGlanceRemoteViewsApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "zh-rTW-w384dp-h832dp-xxhdpi")
+class TQuotaRenderTest {
+    private val now = 1_795_876_800_000L
+
+    private fun account(id: String, provider: ProviderId, name: String, plan: String?) = ProviderAccount(
+        localId = id, provider = provider, externalAccountId = id, email = null, displayName = name,
+        plan = plan, credentialReference = id, createdAt = 0, lastSuccessfulSync = now,
+    )
+
+    private fun window(
+        category: WindowCategory, used: Double, hours: Long, group: String? = null,
+        scope: UsageScope = UsageScope.GLOBAL,
+    ) = UsageWindow(
+        id = "$category-$group", label = category.name, category = category, usedPercent = used,
+        periodSeconds = null, resetAt = now + hours * 3_600_000, exhausted = false, group = group, scope = scope,
+    )
+
+    private fun usage(account: ProviderAccount, vararg windows: UsageWindow) =
+        AccountUsage(account, UsageSnapshot(account.localId, now, SnapshotStatus.OK, windows.toList()))
+
+    private val sample = listOf(
+        usage(
+            account("c", ProviderId.CLAUDE, "claude", "Max"),
+            window(WindowCategory.FIVE_HOUR, 7.0, 3), window(WindowCategory.WEEKLY, 52.0, 22),
+        ),
+        usage(
+            account("x1", ProviderId.CODEX, "main@example.com", "Plus"),
+            window(WindowCategory.FIVE_HOUR, 37.0, 2), window(WindowCategory.WEEKLY, 76.0, 5),
+        ),
+        usage(
+            account("x2", ProviderId.CODEX, "backup@example.com", "Plus"),
+            window(WindowCategory.FIVE_HOUR, 15.0, 4), window(WindowCategory.WEEKLY, 96.0, 90),
+        ),
+        usage(
+            account("g", ProviderId.ANTIGRAVITY, "gemini", null),
+            window(WindowCategory.WEEKLY, 1.0, 160, "Gemini Models", UsageScope.MODEL),
+        ),
+    )
+
+    private fun frame(theme: WidgetTheme, expanded: Set<String> = emptySet(), data: List<AccountUsage> = sample) =
+        TQuotaFrame(
+            board = QuotaBoardBuilder.build(data, emptyMap(), now, 3_600_000),
+            prefs = WidgetPrefs(theme = theme, expanded = expanded),
+            mode = PercentDisplay.USED,
+            nowMs = now,
+        )
+
+    private fun render(name: String, width: Int, height: Int, frame: TQuotaFrame) = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val result = GlanceRemoteViews().compose(context, DpSize(width.dp, height.dp)) { TQuotaContent(frame) }
+        val host = FrameLayout(context)
+        val view = result.remoteViews.apply(context, host)
+        val density = context.resources.displayMetrics.density
+        val w = (width * density).roundToInt()
+        val h = (height * density).roundToInt()
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+        )
+        view.layout(0, 0, w, h)
+        System.getProperty("capture.dir")?.let { directory ->
+            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(0xFF4B5563.toInt())
+            view.draw(canvas)
+            File(directory).mkdirs()
+            File(directory, "aiq-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        assertNothingCut(name, view as ViewGroup)
+    }
+
+    private fun assertNothingCut(name: String, root: ViewGroup) {
+        val cut = mutableListOf<String>()
+        fun visit(view: View) {
+            if (view.visibility != View.VISIBLE) return
+            if (view is TextView && view.text.isNotEmpty()) {
+                val bounds = Rect(0, 0, view.width, view.height)
+                root.offsetDescendantRectToMyCoords(view, bounds)
+                val needed = (view.layout?.height ?: 0) + view.compoundPaddingTop + view.compoundPaddingBottom
+                if (bounds.bottom > root.height || bounds.right > root.width || view.width == 0 ||
+                    view.height + 2 < needed
+                ) {
+                    cut += "'${view.text}' at $bounds needs $needed px, has ${view.height} (widget ${root.height})"
+                }
+            }
+            if (view is ViewGroup) (0 until view.childCount).forEach { visit(view.getChildAt(it)) }
+        }
+        visit(root)
+        assertTrue("$name cuts text:\n${cut.joinToString("\n")}", cut.isEmpty())
+    }
+
+    @Test fun `standard tile 4x3`() = render("4x3-aurora", 360, 270, frame(WidgetTheme.AURORA))
+
+    @Test fun `light theme`() = render("4x3-arctic", 360, 270, frame(WidgetTheme.ARCTIC))
+
+    @Test fun `tall tile with other accounts open`() =
+        render("4x4-expanded", 360, 380, frame(WidgetTheme.CYBER, expanded = setOf("codex")))
+
+    @Test fun `short tile 4x2`() = render("4x2-obsidian", 360, 180, frame(WidgetTheme.OBSIDIAN))
+
+    @Test fun `smallest tile`() = render("4x1-mint", 320, 112, frame(WidgetTheme.MINT))
+
+    @Test fun `narrow tile`() = render("narrow-slate", 260, 250, frame(WidgetTheme.SLATE))
+
+    @Test fun `nothing signed in yet`() = render("empty", 360, 270, frame(WidgetTheme.EMERALD, data = emptyList()))
+}

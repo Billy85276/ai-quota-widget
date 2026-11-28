@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from the widget theme table. -->
+<resources>
+    <string name="aiq_widget_name">AI 額度</string>
+    <string name="aiq_widget_description">Claude、Codex、Antigravity 額度一格看完</string>
+    <string name="aiq_five_hour">5h</string>
+    <string name="aiq_week">週</string>
+    <string name="aiq_month">月</string>
+    <string name="aiq_missing">官方未回報</string>
+    <string name="aiq_due">待更新</string>
+    <string name="aiq_resets_at">重置 %1$s</string>
+    <string name="aiq_updated">%1$s 更新</string>
+    <string name="aiq_update_failed">未更新・%1$s</string>
+    <string name="aiq_never">尚無資料</string>
+    <string name="aiq_sign_in">點一下登入</string>
+    <string name="aiq_login_again">請重新登入</string>
+    <string name="aiq_more">+%1$d</string>
+    <string name="aiq_less">收合</string>
+    <string name="aiq_primary_mark">★</string>
+    <string name="aiq_refresh">重新整理</string>
+    <string name="aiq_settings_widget_theme">小工具主題</string>
+    <string name="aiq_settings_widget_hint">長按手機桌面，新增「AI 額度」小工具。在小工具上點子帳號，可設為主帳號。</string>
+    <string name="aiq_refreshing">更新中…</string>
+    <string name="aiq_version">版本 %1$s</string>
+    <string name="aiq_check_update">檢查更新</string>
+    <string name="aiq_checking">檢查中…</string>
+    <string name="aiq_up_to_date">已是最新版本</string>
+    <string name="aiq_check_failed">檢查失敗：%1$s</string>
+    <string name="aiq_update_title">有新版本 %1$s</string>
+    <string name="aiq_update_now">立即更新</string>
+    <string name="aiq_update_later">稍後</string>
+    <string name="aiq_downloading">下載中… %1$d%%</string>
+    <string name="aiq_download_failed">下載失敗：%1$s</string>
+    <string name="aiq_allow_install">請允許「AI 額度」安裝不明應用程式，回來後再按一次更新。</string>
+    <string name="aiq_open_download">開啟下載頁</string>
+    <string name="aiq_based_on">改自 ZepiGit 的 Usage Limits（MIT 授權）</string>
+    <string name="aiq_theme_arctic">晨霧冰藍</string>
+    <string name="aiq_theme_sakura">櫻花蜜桃</string>
+    <string name="aiq_theme_mint">薄荷青檸</string>
+    <string name="aiq_theme_lavender">極光薰衣草</string>
+    <string name="aiq_theme_amber">香檳暖陽</string>
+    <string name="aiq_theme_aurora">深海極光</string>
+    <string name="aiq_theme_cyber">賽博紫霓</string>
+    <string name="aiq_theme_obsidian">曜石熔岩</string>
+    <string name="aiq_theme_emerald">翡翠夜森</string>
+    <string name="aiq_theme_slate">星夜鈦灰</string>
+</resources>

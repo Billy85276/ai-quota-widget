@@ -60,7 +60,7 @@ data class AppSettings(
     val mutedAccountIds: Set<String> = emptySet(),
     val providerIcons: Map<String, String> = emptyMap(),
     /** Whether quota figures count down what is left or up what has been used. */
-    val percentDisplay: PercentDisplay = PercentDisplay.LEFT,
+    val percentDisplay: PercentDisplay = PercentDisplay.USED,
     /** Off until the person turns it on: the app puts nothing into the status bar on its own. */
     val statusIconsEnabled: Boolean = false,
     /**
@@ -77,7 +77,7 @@ data class AppSettings(
     val overviewLayout: OverviewLayout = OverviewLayout.LIST,
     val overviewCreditLayout: OverviewCreditLayout = OverviewCreditLayout.NORMAL,
     val overviewShowFirst: OverviewShowFirst = OverviewShowFirst.USAGE_PROVIDERS,
-    val overviewShowCredits: Boolean = true,
+    val overviewShowCredits: Boolean = !com.usagelimits.aiquota.AiQuotaFeatures.SLIM,
     /** Whether Claude's two Claude Code icons move; on by default (CH-3). */
     val animateClaudeCodeIcon: Boolean = true,
 ) {
@@ -268,7 +268,7 @@ internal fun Preferences.toSettings() = AppSettings(
     showRenewalTime = this[Keys.SHOW_RENEWAL] ?: false,
     mutedAccountIds = this[Keys.MUTED_ACCOUNTS] ?: emptySet(),
     providerIcons = this[Keys.PROVIDER_ICONS].orEmpty().filter { ":" in it }.associate { it.substringBefore(':') to it.substringAfter(':') },
-    percentDisplay = PercentDisplay.fromNameOrNull(this[Keys.PERCENT_DISPLAY]) ?: PercentDisplay.LEFT,
+    percentDisplay = PercentDisplay.fromNameOrNull(this[Keys.PERCENT_DISPLAY]) ?: PercentDisplay.USED,
     statusIconsEnabled = this[Keys.STATUS_ICONS_ENABLED] ?: false,
     pinnedAccountIds = this[Keys.PINNED_ACCOUNTS].orEmpty().split(PINNED_SEPARATOR).filter { it.isNotBlank() },
     appTheme = AppTheme.fromStored(this[Keys.APP_THEME]),
@@ -283,7 +283,7 @@ internal fun Preferences.toSettings() = AppSettings(
     overviewShowFirst = this[Keys.OVERVIEW_SHOW_FIRST]?.let { stored ->
         OverviewShowFirst.entries.firstOrNull { it.name == stored }
     } ?: OverviewShowFirst.USAGE_PROVIDERS,
-    overviewShowCredits = this[Keys.OVERVIEW_SHOW_CREDITS] ?: true,
+    overviewShowCredits = this[Keys.OVERVIEW_SHOW_CREDITS] ?: !com.usagelimits.aiquota.AiQuotaFeatures.SLIM,
     animateClaudeCodeIcon = this[Keys.ANIMATE_CLAUDE_CODE_ICON] ?: true,
 )
 

@@ -76,7 +76,8 @@ class UsageLimitsActivity : ComponentActivity() {
 
         // Persist before opening the optional dialog: recreation must not ask again, even
         // while the first request is still awaiting a response. Settings offers the next try.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        // This fork posts no alerts, so it does not ask for the notification permission at launch.
+        if (!com.usagelimits.aiquota.AiQuotaFeatures.SLIM && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notificationPermissionCheck = lifecycleScope.launch {
                 val settings = container.settingsStore.settings.first()
                 val granted = ContextCompat.checkSelfPermission(
@@ -105,6 +106,7 @@ class UsageLimitsActivity : ComponentActivity() {
                     com.usagelimits.ui.LocalHoorayPlayback provides (application as UsageLimitsApp).hoorayPlayback,
                 ) {
                     UsageLimitsNavigation(container, windowSizeClass, pending.value, ::handled)
+                    com.usagelimits.aiquota.update.UpdatePrompt()
                 }
             }
             SideEffect {

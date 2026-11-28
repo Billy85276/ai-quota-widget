@@ -42,6 +42,11 @@ android {
         versionCode = System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull() ?: storedVersionCode
         versionName = System.getenv("ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Where the app looks for its own updates; the publish script writes this manifest.
+        buildConfigField(
+            "String", "UPDATE_MANIFEST_URL",
+            "\"${System.getenv("UPDATE_MANIFEST_URL") ?: "https://ai-quota-widget.vercel.app/update.json"}\"",
+        )
     }
 
     signingConfigs {
@@ -116,7 +121,13 @@ android {
         )
     }
 
+    // English and Traditional Chinese only; the other upstream translations are left out of the APK.
+    androidResources {
+        localeFilters += listOf("en", "zh-rTW")
+    }
+
     lint {
+        disable += "MissingTranslation"
         abortOnError = true
         warningsAsErrors = false
         htmlReport = true

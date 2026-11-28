@@ -51,3 +51,6 @@
 # declared in the manifest (its widget classes are the one exception, above), and OkHttp has
 # carried its own rules since 4.x. Adding keeps for them
 # here would be cargo cult: untested, unnecessary, and impossible to justify removing later.
+
+# This fork's widget and its tap actions are resolved by class name.
+-keep class com.usagelimits.aiquota.** { *; }

@@ -215,7 +215,8 @@ fun OverviewScreen(
                     item(key = "empty") {
                         EmptyOverview(onAddAccount, onAddCredit, itemMotion(listMotion).padding(top = BlockGap),
                             hasCredits = state.credits.isNotEmpty(),
-                            showAddCredit = !state.settings.overviewShowCredits || (compactCredits && !creditsExpanded))
+                            showAddCredit = !com.usagelimits.aiquota.AiQuotaFeatures.SLIM &&
+                                (!state.settings.overviewShowCredits || (compactCredits && !creditsExpanded)))
                     }
                 }
             } else if (dials) {
