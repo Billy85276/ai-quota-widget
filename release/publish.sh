@@ -11,10 +11,15 @@ SITE="release/site"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-HEAD_SHA="$(git rev-parse HEAD)"
-RUN="$(gh run list -R "$REPO" --workflow build.yml --branch main --status success -L 20 \
-  --json databaseId,headSha --jq ".[] | select(.headSha==\"$HEAD_SHA\") | .databaseId" | head -1)"
-[ -n "$RUN" ] || { echo "目前的 commit ($HEAD_SHA) 沒有成功的雲端打包；先推送並等打包完成。" >&2; exit 1; }
+# The newest successful build whose app sources equal the current commit's.
+APP_PATHS=(app gradle shared third_party build.gradle.kts settings.gradle.kts gradle.properties)
+RUN=""
+while read -r id sha; do
+  if git diff --quiet "$sha" HEAD -- "${APP_PATHS[@]}" 2>/dev/null; then RUN="$id"; break; fi
+done < <(gh run list -R "$REPO" --workflow build.yml --branch main --status success -L 20 \
+  --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"')
+git diff --quiet HEAD -- "${APP_PATHS[@]}" || { echo "App 程式有尚未提交的變更；先提交、推送並等打包完成。" >&2; exit 1; }
+[ -n "$RUN" ] || { echo "找不到與目前 App 程式相符的成功打包；先推送並等打包完成。" >&2; exit 1; }
 
 gh run download "$RUN" -R "$REPO" -n apk -D "$WORK"
 SHA="$(sha256sum "$WORK/ai-quota.apk" | cut -d' ' -f1)"
@@ -29,7 +34,7 @@ json.dump(build, open("release/site/update.json", "w", encoding="utf-8"), ensure
 '
 cat "$SITE/update.json"; echo
 
-(cd "$SITE" && vercel deploy --prod --yes)
+(cd "$SITE" && vercel deploy --prod --yes > "$WORK/deploy.log" 2>&1) || { cat "$WORK/deploy.log" >&2; exit 1; }
 
 BASE="${UPDATE_BASE_URL:-https://ai-quota-widget-livid.vercel.app}"
 LIVE="$(curl -sS --max-time 30 "$BASE/update.json?t=$(date +%s)")"

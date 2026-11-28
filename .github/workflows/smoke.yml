@@ -7,6 +7,11 @@ on:
       run_id:
         description: 'Run id of the build whose APK to try'
         required: true
+      scenario:
+        description: 'open: walk the screens. update: install this older build and update it in the app'
+        type: choice
+        options: [open, update]
+        default: open
 
 permissions:
   contents: read
@@ -35,7 +40,7 @@ jobs:
           arch: x86_64
           profile: pixel_7
           disable-animations: true
-          script: bash release/smoke.sh apk/ai-quota.apk
+          script: bash release/${{ inputs.scenario == 'update' && 'smoke-update.sh' || 'smoke.sh' }} apk/ai-quota.apk
       - uses: actions/upload-artifact@v7
         if: always()
         with:
