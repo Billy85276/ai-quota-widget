@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">Usage Limits</string>
+    <string name="app_name">AI Quota</string>
     <string name="widget_compact_description">Compact quota row: 5h, weekly, next reset and status</string>
     <string name="widget_detailed_description">Usage bars and reset times for your chosen accounts</string>
     <string name="widget_minimal_description">Usage rings with account names and reset times</string>
@@ -161,7 +161,7 @@
     <string name="settings_standby_rare">Rare</string>
     <string name="settings_standby_restricted">Restricted</string>
     <string name="settings_standby_unknown">Unknown</string>
-    <string name="settings_background_held_back">Background refresh is being held back on this device, so widgets can fall hours behind. Allowing background use for Usage Limits fixes it.</string>
+    <string name="settings_background_held_back">Background refresh is being held back on this device, so widgets can fall hours behind. Allowing background use for AI Quota fixes it.</string>
     <string name="settings_open_battery_settings">Open battery settings</string>
 
     <!-- Icon pickers (feature/settings/AppIconSettings.kt, ProviderIconSettings.kt). Provider icon names are brand descriptors and stay in code. -->
@@ -394,8 +394,8 @@
     <!-- Sign-in keep-alive notification (core/oauth/SignInKeepAliveService.kt). -->
     <string name="signin_channel_name">Sign-in</string>
     <string name="signin_notification_title">Signing in</string>
-    <string name="signin_notification_body">Finishing sign-in… Return to Usage Limits if the browser stalls.</string>
-    <string name="signin_timeout_body">Return to Usage Limits to finish signing in</string>
+    <string name="signin_notification_body">Finishing sign-in… Return to AI Quota if the browser stalls.</string>
+    <string name="signin_timeout_body">Return to AI Quota to finish signing in</string>
 
     <!-- Widget picker names (AndroidManifest.xml) and the titles of their configuration screens. -->
     <string name="widget_label_usage_summary">Usage Summary</string>
@@ -604,7 +604,7 @@
     <!-- Page the browser shows after the sign-in redirect (core/oauth/LoopbackServer.kt, texts via ResourceLoopbackPageTexts). -->
     <string name="loopback_signed_in">Signed in</string>
     <string name="loopback_sign_in_failed">Sign-in failed</string>
-    <string name="loopback_close_tab">You can close this tab and return to Usage Limits.</string>
+    <string name="loopback_close_tab">You can close this tab and return to AI Quota.</string>
     <string name="loopback_no_code">No authorization code was returned.</string>
 
     <!-- Provider icon style words (ui/ProviderIconCatalog.kt); the brand in front of them stays as written. -->

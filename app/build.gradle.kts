@@ -32,7 +32,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.usagelimits"
+        applicationId = "app.aiquota.widget"
         minSdk = 26
         targetSdk = 37
         // Supplied by the workflows; otherwise the maintained number from gradle.properties.
@@ -40,7 +40,7 @@ android {
         // of an already published release, and an installer that sees a lower code refuses the
         // update. See `app.versionCode`.
         versionCode = System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull() ?: storedVersionCode
-        versionName = System.getenv("ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.5.1"
+        versionName = System.getenv("ANDROID_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
