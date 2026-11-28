@@ -26,7 +26,6 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
@@ -35,6 +34,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -87,6 +87,8 @@ internal object TQuotaMetrics {
     const val FULL_MIN = 224f
     /** The full layout without any extra account. */
     const val FULL_BASE = 218f
+    /** From here the full layout uses taller bars. */
+    const val ROOMY_MIN = 262f
     const val EXTRA_ROW = 48f
 
     fun density(heightDp: Float, fontScale: Float): Density {
@@ -162,7 +164,10 @@ internal fun TQuotaContent(frame: TQuotaFrame) {
         .clickable(actionStartActivity(ExternalRequest.openOverview(context)))
 
     when (density) {
-        Density.MINI -> Column(root.padding(horizontal = 10.dp, vertical = 6.dp)) {
+        Density.MINI -> Column(
+            root.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             AiQuotaFeatures.providers.forEachIndexed { index, provider ->
                 MiniRow(frame, frame.board.column(provider), showRefresh = index == 0)
             }
@@ -182,21 +187,32 @@ internal fun TQuotaContent(frame: TQuotaFrame) {
             val codexRows = visibleExtras(frame, codex, budget)
             val antigravityRows = visibleExtras(frame, antigravity, budget)
             // Whether the reset column has room beside the wide bars.
-            val wideReset = full && size.width >= 290.dp
+            val wideReset = size.width >= 290.dp
+            // With nothing unfolded the two bands share the height. Unfolded accounts keep
+            // their own height instead, because an equal share could cut them off.
+            val stretch = claudeRows + codexRows + antigravityRows == 0
+            val roomy = full && stretch &&
+                size.height.value >= TQuotaMetrics.ROOMY_MIN * fontScale.coerceAtLeast(1f)
 
             ProviderCard(
-                frame, claude, GlanceModifier.fillMaxWidth(), wide = true, full = full,
+                frame, claude,
+                if (stretch) GlanceModifier.fillMaxWidth().defaultWeight() else GlanceModifier.fillMaxWidth(),
+                wide = true, full = full, roomy = roomy,
                 showReset = wideReset, extraRows = claudeRows, canExpand = budget + claudeRows > 0,
             )
             Spacer(GlanceModifier.height(if (full) 6.dp else 4.dp))
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Row(
+                if (stretch) GlanceModifier.fillMaxWidth().defaultWeight() else GlanceModifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+            ) {
+                val half = if (stretch) GlanceModifier.fillMaxHeight() else GlanceModifier
                 ProviderCard(
-                    frame, codex, GlanceModifier.defaultWeight(), wide = false, full = full,
+                    frame, codex, half.defaultWeight(), wide = false, full = full, roomy = roomy,
                     showReset = false, extraRows = codexRows, canExpand = budget > 0,
                 )
                 Spacer(GlanceModifier.width(6.dp))
                 ProviderCard(
-                    frame, antigravity, GlanceModifier.defaultWeight(), wide = false, full = full,
+                    frame, antigravity, half.defaultWeight(), wide = false, full = full, roomy = roomy,
                     showReset = false, extraRows = antigravityRows, canExpand = budget > 0,
                 )
             }
@@ -228,8 +244,12 @@ private fun Header(frame: TQuotaFrame) {
     }
     Row(GlanceModifier.fillMaxWidth().height(26.dp), verticalAlignment = Alignment.CenterVertically) {
         Spacer(GlanceModifier.width(4.dp))
-        val dot = if (board.stale || updated == null) Color(0xFFF59E0B) else green(theme)
-        Box(GlanceModifier.size(7.dp).cornerRadius(4.dp).background(dot)) {}
+        val dot = when {
+            board.stale || updated == null -> R.drawable.aiq_dot_warn
+            theme.light -> R.drawable.aiq_dot_light
+            else -> R.drawable.aiq_dot_dark
+        }
+        Image(ImageProvider(dot), null, modifier = GlanceModifier.size(8.dp))
         Spacer(GlanceModifier.width(6.dp))
         Text(context.getString(R.string.aiq_widget_name), maxLines = 1, style = text(theme.ink, 13, FontWeight.Bold))
         Spacer(GlanceModifier.defaultWeight())
@@ -263,6 +283,7 @@ private fun ProviderCard(
     modifier: GlanceModifier,
     wide: Boolean,
     full: Boolean,
+    roomy: Boolean,
     showReset: Boolean,
     extraRows: Int,
     canExpand: Boolean,
@@ -279,6 +300,7 @@ private fun ProviderCard(
         modifier.background(ImageProvider(theme.card))
             .padding(horizontal = 8.dp, vertical = if (full) 6.dp else 3.dp)
             .clickable(open),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         val extras = extrasOf(column)
         Row(GlanceModifier.fillMaxWidth().height(if (full) 22.dp else 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -296,8 +318,8 @@ private fun ProviderCard(
             Text(context.getString(R.string.aiq_sign_in), maxLines = 1, style = text(theme.muted, 10))
             Spacer(GlanceModifier.height(if (full) 34.dp else 14.dp))
         } else {
-            Bar(frame, account.main.short, wide, showReset, stale = account.stale)
-            Bar(frame, account.main.long, wide, showReset, stale = account.stale)
+            Bar(frame, account.main.short, wide, showReset, stale = account.stale, roomy = roomy)
+            Bar(frame, account.main.long, wide, showReset, stale = account.stale, roomy = roomy)
             if (full && !wide) {
                 Row(GlanceModifier.fillMaxWidth().height(18.dp), verticalAlignment = Alignment.CenterVertically) {
                     val note = if (account.needsLogin) {
@@ -360,10 +382,20 @@ private fun MoreChip(
 }
 
 @Composable
-private fun Bar(frame: TQuotaFrame, cell: QuotaCell, wide: Boolean, showReset: Boolean, stale: Boolean) {
+private fun Bar(
+    frame: TQuotaFrame,
+    cell: QuotaCell,
+    wide: Boolean,
+    showReset: Boolean,
+    stale: Boolean,
+    roomy: Boolean = false,
+) {
     val context = LocalContext.current
     val theme = frame.prefs.theme
-    Row(GlanceModifier.fillMaxWidth().height(15.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        GlanceModifier.fillMaxWidth().height(if (roomy) 19.dp else 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             context.getString(kindLabel(cell.kind)), maxLines = 1,
             modifier = GlanceModifier.width(20.dp), style = text(theme.ink, 10, FontWeight.Bold),
@@ -377,7 +409,7 @@ private fun Bar(frame: TQuotaFrame, cell: QuotaCell, wide: Boolean, showReset: B
             val shown = shownPercent(cell, frame.mode)
             LinearProgressIndicator(
                 progress = if (shown == null) 0f else shown / 100f,
-                modifier = GlanceModifier.defaultWeight().height(6.dp),
+                modifier = GlanceModifier.defaultWeight().height(if (roomy) 8.dp else 6.dp),
                 color = ColorProvider(if (stale) theme.muted else usageColor(theme, cell.usedPercent ?: 0.0)),
                 backgroundColor = ColorProvider(theme.track),
             )

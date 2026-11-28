@@ -86,7 +86,8 @@ object QuotaBoardBuilder {
         return QuotaAccount(
             id = account.localId,
             provider = account.provider,
-            title = account.title(),
+            // "Codex Plus" fits a half-width card; "OpenAI Codex Plus" does not.
+            title = account.title().removePrefix("OpenAI "),
             label = account.label,
             main = pools.first(),
             otherPools = pools.drop(1),

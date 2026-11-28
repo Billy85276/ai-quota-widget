@@ -27,6 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -118,8 +119,16 @@ class TQuotaRenderTest {
                 val bounds = Rect(0, 0, view.width, view.height)
                 root.offsetDescendantRectToMyCoords(view, bounds)
                 val needed = (view.layout?.height ?: 0) + view.compoundPaddingTop + view.compoundPaddingBottom
+                // Cut by the tile, squeezed below its own line height, or pushed out of a card.
+                var overflow = false
+                var child: View = view
+                while (child !== root) {
+                    val parent = child.parent as ViewGroup
+                    if (child.bottom > parent.height + 2 || child.right > parent.width + 2) overflow = true
+                    child = parent
+                }
                 if (bounds.bottom > root.height || bounds.right > root.width || view.width == 0 ||
-                    view.height + 2 < needed
+                    view.height + 2 < needed || overflow
                 ) {
                     cut += "'${view.text}' at $bounds needs $needed px, has ${view.height} (widget ${root.height})"
                 }
@@ -142,6 +151,25 @@ class TQuotaRenderTest {
     @Test fun `smallest tile`() = render("4x1-mint", 320, 112, frame(WidgetTheme.MINT))
 
     @Test fun `narrow tile`() = render("narrow-slate", 260, 250, frame(WidgetTheme.SLATE))
+
+    @Test fun `every height where the layout changes keeps its text whole`() {
+        listOf(112, 140, 165, 166, 190, 223, 224, 240, 261, 262, 300).forEach { height ->
+            render("edge-$height", 360, height, frame(WidgetTheme.AURORA))
+        }
+    }
+
+    @Test fun `larger system fonts step down instead of cutting`() {
+        RuntimeEnvironment.setFontScale(1.3f)
+        listOf(180, 250, 300, 340).forEach { height ->
+            render("font130-$height", 360, height, frame(WidgetTheme.SAKURA))
+        }
+    }
+
+    @Test fun `unfolded accounts fit at the heights that offer them`() {
+        listOf(266, 300, 330, 420).forEach { height ->
+            render("open-$height", 360, height, frame(WidgetTheme.EMERALD, expanded = setOf("codex", "antigravity")))
+        }
+    }
 
     @Test fun `nothing signed in yet`() = render("empty", 360, 270, frame(WidgetTheme.EMERALD, data = emptyList()))
 }
