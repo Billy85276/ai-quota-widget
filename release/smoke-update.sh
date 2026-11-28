@@ -59,12 +59,21 @@ echo "now installed: $NEW"
 adb logcat -d > "$OUT/logcat.txt"
 [ "$NEW" = "$LATEST" ] || { shot failed; echo "更新後版本不對" >&2; exit 1; }
 
+# Close the installer's "App installed" window, then open the new version.
+sleep 5
+tap "Done" "完成"
+adb logcat -c
 adb shell am start -W -n "$PKG/com.usagelimits.MainActivity"
-sleep 10
+sleep 15
 shot 3-after-update
 tap "設定"
 tap "檢查更新"
-sleep 6
+sleep 8
 shot 4-up-to-date
-if grep -E "FATAL EXCEPTION" -A3 "$OUT/logcat.txt" | grep -q "$PKG"; then echo "App 發生閃退" >&2; exit 1; fi
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null
+adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null
+adb logcat -d > "$OUT/logcat-after.txt"
+adb shell pidof "$PKG" > /dev/null || { echo "更新後 App 沒有在執行" >&2; exit 1; }
+if grep -E -A3 "FATAL EXCEPTION" "$OUT/logcat-after.txt" | grep -q "$PKG"; then echo "App 發生閃退" >&2; exit 1; fi
+grep -q "已是最新版本" "$OUT/ui.xml" || { echo "更新後沒有顯示已是最新版本" >&2; exit 1; }
 echo "更新實測通過：$OLD -> $NEW"
