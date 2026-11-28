@@ -264,12 +264,13 @@ fun AccountDetailScreen(
             }
         }
 
-        item { OutlineButton(stringResource(R.string.account_refresh_now), onRefresh, Modifier.fillMaxWidth()) }
+        item { OutlineButton(stringResource(R.string.account_refresh_now), onRefresh, Modifier.fillMaxWidth().padding(top = 4.dp)) }
 
         // Destructive and rare: its own section, last, with the consequence stated above it.
         item {
-            Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            UsageCard(modifier = Modifier.padding(top = 24.dp)) {
                 Text(removeBody, style = MaterialTheme.typography.bodySmall, color = UsageColors.Muted)
+                Spacer(Modifier.height(12.dp))
                 OutlineButton(stringResource(R.string.account_remove), { showRemoveDialog = true }, Modifier.fillMaxWidth(), color = UsageColors.NegativeText)
             }
         }

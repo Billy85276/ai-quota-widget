@@ -323,13 +323,18 @@ private fun LazyListScope.accountList(
     }
     itemsIndexed(entries, key = { _, entry -> entry.usage.account.localId }) { index, entry ->
         val first = index == 0
-        val last = index == entries.lastIndex
-        val shape = RoundedCornerShape(
-            topStart = if (first) CardRadius else 0.dp, topEnd = if (first) CardRadius else 0.dp,
-            bottomStart = if (last) CardRadius else 0.dp, bottomEnd = if (last) CardRadius else 0.dp,
-        )
-        Column(itemMotion(listMotion).padding(top = if (first) BlockGap else 0.dp)) {
-            if (!first) Box(Modifier.fillMaxWidth().background(UsageColors.Surface).padding(start = 16.dp, end = 12.dp)) { RuleDivider() }
+        val shape = RoundedCornerShape(16.dp)
+        val provider = entry.usage.account.provider
+        val newProvider = first || entries[index - 1].usage.account.provider != provider
+        Column(itemMotion(listMotion).padding(top = if (first) BlockGap else 12.dp)) {
+            if (newProvider) {
+                Text(
+                    text = provider.displayName,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp, top = if (first) 0.dp else 8.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = UsageColors.Muted,
+                )
+            }
             val id = entry.usage.account.localId
             OverviewAccountRow(entry, state, nowMs, lines.getValue(id), columns, shape, onRefresh) { onAccountClick(id) }
         }

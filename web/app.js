@@ -177,7 +177,12 @@ async function addCodex() {
   const box = dialog(`<h3>登入 Codex</h3><p class="note" id="result">向 OpenAI 取得登入代碼…</p><div id="body"></div><div class="actions"><button data-close>取消</button></div>`);
   try {
     const flow = await backend.codexStart();
-    box.querySelector("#body").innerHTML = `<ol><li><a href="${flow.url}" target="_blank" rel="noopener">開啟 OpenAI 裝置登入頁</a></li><li>輸入這組代碼並按同意：</li></ol><div class="code">${esc(flow.userCode)}</div><p class="note">OpenAI 頁面若要求先開啟「裝置代碼登入」：打開 chatgpt.com → 左下角頭像 → 設定 → 安全性與登入 → 拉到最下面，打開「啟用 Codex、Excel、PowerPoint 和 Word 的裝置代碼登入」，再回來重做這一步。代碼只用在你自己按出來的這次登入，不要給別人。</p>`;
+    box.querySelector("#body").innerHTML = `<ol><li><a href="${flow.url}" target="_blank" rel="noopener">開啟 OpenAI 裝置登入頁</a></li><li>輸入這組代碼並按同意：</li></ol><div class="code">${esc(flow.userCode)}</div><button id="copyCode" class="primary">複製代碼</button><p class="note">OpenAI 頁面若要求先開啟「裝置代碼登入」：打開 chatgpt.com → 左下角頭像 → 設定 → 安全性與登入 → 拉到最下面，打開「啟用 Codex、Excel、PowerPoint 和 Word 的裝置代碼登入」，再回來重做這一步。代碼只用在你自己按出來的這次登入，不要給別人。</p>`;
+    const copyBtn = box.querySelector("#copyCode");
+    copyBtn.onclick = async () => {
+      try { await navigator.clipboard.writeText(flow.userCode); copyBtn.textContent = "已複製 ✓"; }
+      catch { const range = document.createRange(); range.selectNodeContents(box.querySelector(".code")); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range); copyBtn.textContent = "已選取，請按 Ctrl+C"; }
+    };
     box.querySelector("#result").textContent = "等你在 OpenAI 頁面完成授權…（最多 15 分鐘）";
     const deadline = Date.now() + 15 * 60e3;
     while (box.open && Date.now() < deadline) {

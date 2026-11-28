@@ -8,8 +8,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -215,6 +217,26 @@ private fun NavigationChrome(
             .graphicsLayer { alpha = opacity.value }
     }
     Box(if (visible && arrived) placed else placed.inert()) { content() }
+}
+
+/** Top-left back arrow for pushed (second-level) screens. */
+@Composable
+private fun BackBarColumn(onBack: () -> Unit, content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.IconButton(onClick = onBack) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back),
+                    tint = UsageColors.Ink,
+                )
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+    }
 }
 
 /**
@@ -507,7 +529,8 @@ fun UsageLimitsNavigation(container: AppContainer, windowSizeClass: WindowSizeCl
             }
 
             composable(Destination.ManageCredits.route) {
-                ManageCreditsScreen(
+                BackBarColumn(onBack = { navController.popBackStack() }) {
+ManageCreditsScreen(
                     credits = state.credits,
                     nowMs = nowMs,
                     staleAfterMs = state.staleAfterMs,
@@ -515,6 +538,7 @@ fun UsageLimitsNavigation(container: AppContainer, windowSizeClass: WindowSizeCl
                     onSelect = { navController.navigate(Destination.CreditDetail.of(it)) },
                     onRetry = viewModel::refresh,
                 )
+}
             }
 
             composable(Destination.AddAccount.route, arguments = listOf(
@@ -533,7 +557,8 @@ fun UsageLimitsNavigation(container: AppContainer, windowSizeClass: WindowSizeCl
                         ?.let { addViewModel.startInitialLogin(context, it) }
                 }
 
-                AddAccountScreen(
+                BackBarColumn(onBack = { navController.popBackStack() }) {
+AddAccountScreen(
                     state = addState,
                     providers = addViewModel.availableProviders(),
                     onStart = { addViewModel.startLogin(context, it) },
@@ -550,13 +575,15 @@ fun UsageLimitsNavigation(container: AppContainer, windowSizeClass: WindowSizeCl
                         navController.popBackStack()
                     },
                 )
+}
             }
 
             composable(Destination.AddCredit.route) {
                 val addViewModel: AddCreditViewModel =
                     viewModel(factory = AddCreditViewModel.Factory(container, appContext))
                 val addState by addViewModel.state.collectAsState()
-                AddCreditScreen(
+                BackBarColumn(onBack = { navController.popBackStack() }) {
+AddCreditScreen(
                     state = addState,
                     onSubmit = addViewModel::submit,
                     onCancel = {
@@ -568,11 +595,13 @@ fun UsageLimitsNavigation(container: AppContainer, windowSizeClass: WindowSizeCl
                         navController.popBackStack()
                     },
                 )
+}
             }
 
             composable(Destination.CreditDetail.route) { entry ->
                 val creditId = entry.arguments?.getString("creditId")
-                CreditDetailScreen(
+                BackBarColumn(onBack = { navController.popBackStack() }) {
+CreditDetailScreen(
                     entry = state.credits.firstOrNull { it.id == creditId },
                     nowMs = nowMs,
                     staleAfterMs = state.staleAfterMs,
@@ -586,6 +615,7 @@ fun UsageLimitsNavigation(container: AppContainer, windowSizeClass: WindowSizeCl
                         navController.popBackStack()
                     },
                 )
+}
             }
 
             composable(Destination.AccountDetail.route) { entry ->
@@ -595,7 +625,8 @@ fun UsageLimitsNavigation(container: AppContainer, windowSizeClass: WindowSizeCl
                     ?.let { container.providerRegistry.forId(it)?.supportsResetCredits }
                     ?: false
 
-                AccountDetailScreen(
+                BackBarColumn(onBack = { navController.popBackStack() }) {
+AccountDetailScreen(
                     usage = usage,
                     loaded = state.loaded,
                     onBack = { navController.popBackStack() },
@@ -619,6 +650,7 @@ fun UsageLimitsNavigation(container: AppContainer, windowSizeClass: WindowSizeCl
                         accountId?.let { viewModel.setAccountNotifications(it, enabled) }
                     },
                 )
+}
             }
         }
         LaunchOverlay()

@@ -18,6 +18,7 @@
     <string name="aiq_less">收合</string>
     <string name="aiq_primary_mark">★</string>
     <string name="aiq_refresh">重新整理</string>
+    <string name="aiq_theme_cycle">切換主題</string>
     <string name="aiq_settings_widget_theme">小工具主題</string>
     <string name="aiq_settings_widget_hint">長按手機桌面，新增「AI 額度」小工具。在小工具上點子帳號，可設為主帳號。</string>
     <string name="aiq_refreshing">更新中…</string>

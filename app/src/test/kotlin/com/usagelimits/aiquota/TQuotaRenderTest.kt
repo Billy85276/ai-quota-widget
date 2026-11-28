@@ -153,7 +153,7 @@ class TQuotaRenderTest {
     @Test fun `narrow tile`() = render("narrow-slate", 260, 250, frame(WidgetTheme.SLATE))
 
     @Test fun `every height where the layout changes keeps its text whole`() {
-        listOf(112, 140, 165, 166, 190, 223, 224, 240, 261, 262, 300).forEach { height ->
+        listOf(112, 140, 165, 166, 190, 237, 238, 250, 275, 276, 300).forEach { height ->
             render("edge-$height", 360, height, frame(WidgetTheme.AURORA))
         }
     }

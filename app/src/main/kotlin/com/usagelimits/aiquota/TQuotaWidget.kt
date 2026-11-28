@@ -84,11 +84,11 @@ internal enum class Density { MINI, COMPACT, FULL }
 /** Heights in dp at the default font size. */
 internal object TQuotaMetrics {
     const val COMPACT_MIN = 166f
-    const val FULL_MIN = 224f
+    const val FULL_MIN = 238f
     /** The full layout without any extra account. */
-    const val FULL_BASE = 218f
+    const val FULL_BASE = 232f
     /** From here the full layout uses taller bars. */
-    const val ROOMY_MIN = 262f
+    const val ROOMY_MIN = 276f
     const val EXTRA_ROW = 48f
 
     fun density(heightDp: Float, fontScale: Float): Density {
@@ -263,8 +263,27 @@ private fun Header(frame: TQuotaFrame) {
         Spacer(GlanceModifier.defaultWeight())
         Text(status, maxLines = 1, style = text(theme.muted, 10, FontWeight.Medium))
         Spacer(GlanceModifier.width(6.dp))
+        Box(
+            GlanceModifier.size(26.dp).background(ImageProvider(R.drawable.aiq_chip))
+                .clickable(actionRunCallback<CycleThemeAction>()),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                ImageProvider(R.drawable.ic_palette),
+                context.getString(R.string.aiq_theme_cycle),
+                modifier = GlanceModifier.size(15.dp),
+                colorFilter = ColorFilter.tint(ColorProvider(theme.ink)),
+            )
+        }
+        Spacer(GlanceModifier.width(6.dp))
         RefreshButton(theme, 26.dp)
     }
+}
+
+/** "name@gmail.com" becomes "n***@gmail.com"; anything else is shown as is. */
+private fun maskLabel(label: String): String {
+    val at = label.indexOf('@')
+    return if (at > 0) label.take(1) + "***" + label.substring(at) else label
 }
 
 @Composable
@@ -329,6 +348,9 @@ private fun ProviderCard(
             Text(context.getString(R.string.aiq_sign_in), maxLines = 1, style = text(theme.muted, 10))
             Spacer(GlanceModifier.height(sized(if (full) 34 else 14)))
         } else {
+            if (full && account.label.isNotBlank()) {
+                Text(maskLabel(account.label), maxLines = 1, style = text(theme.muted, 9))
+            }
             Bar(frame, account.main.short, wide, showReset, stale = account.stale, roomy = roomy)
             Bar(frame, account.main.long, wide, showReset, stale = account.stale, roomy = roomy)
             if (full && !wide) {
@@ -539,6 +561,16 @@ class QuotaRefreshAction : ActionCallback {
         AiQuotaPrefs(context).markRefreshRequested(System.currentTimeMillis())
         TQuotaWidget().updateAll(context)
         SyncWorker.syncNow(context)
+    }
+}
+
+class CycleThemeAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val prefs = AiQuotaPrefs(context)
+        val current = prefs.prefs.first().theme
+        val all = WidgetTheme.entries
+        prefs.setTheme(all[(all.indexOf(current) + 1) % all.size])
+        TQuotaWidget().updateAll(context)
     }
 }
 
