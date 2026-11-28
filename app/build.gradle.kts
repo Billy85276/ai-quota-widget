@@ -45,7 +45,7 @@ android {
         // Where the app looks for its own updates; the publish script writes this manifest.
         buildConfigField(
             "String", "UPDATE_MANIFEST_URL",
-            "\"${System.getenv("UPDATE_MANIFEST_URL") ?: "https://ai-quota-widget.vercel.app/update.json"}\"",
+            "\"${System.getenv("UPDATE_MANIFEST_URL") ?: "https://ai-quota-widget-livid.vercel.app/update.json"}\"",
         )
     }
 

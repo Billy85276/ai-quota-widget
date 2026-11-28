@@ -31,7 +31,7 @@ cat "$SITE/update.json"; echo
 
 (cd "$SITE" && vercel deploy --prod --yes)
 
-BASE="${UPDATE_BASE_URL:-https://ai-quota-widget.vercel.app}"
+BASE="${UPDATE_BASE_URL:-https://ai-quota-widget-livid.vercel.app}"
 LIVE="$(curl -sS --max-time 30 "$BASE/update.json?t=$(date +%s)")"
 echo "線上版本資訊：$LIVE"
 echo "$LIVE" | grep -q "$SHA" || { echo "線上的版本資訊與本次安裝檔不符，請檢查 $BASE" >&2; exit 1; }
