@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:47831; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" },
+      { "key": "Referrer-Policy", "value": "no-referrer" },
+      { "key": "X-Content-Type-Options", "value": "nosniff" }
+    ] },
+    { "source": "/(index.html|app.js|backend.js|themes.js|app.css)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+    { "source": "/update.json", "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }] },
+    { "source": "/desktop/latest.yml", "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }] },
+    { "source": "/ai-quota.apk", "headers": [
+      { "key": "Cache-Control", "value": "no-cache, must-revalidate" },
+      { "key": "Content-Type", "value": "application/vnd.android.package-archive" }
+    ] }
+  ]
+}

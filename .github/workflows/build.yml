@@ -3,7 +3,7 @@ name: build
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'ios/**', 'assets/**', 'release/**', '.github/workflows/smoke.yml']
+    paths-ignore: ['**.md', 'docs/**', 'ios/**', 'assets/**', 'release/**', 'web/**', 'desktop/**', '.github/workflows/smoke.yml']
   workflow_dispatch:
     inputs:
       full_tests:

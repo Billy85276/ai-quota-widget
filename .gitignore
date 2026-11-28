@@ -68,3 +68,12 @@ release/site/*.apk
 release/site/update.json
 release/site/.vercel/
 .vercel/
+
+# Web site root: published binaries are written by release scripts.
+web/*.apk
+web/update.json
+web/desktop/
+web/.vercel/
+web/.env*
+desktop/node_modules/
+desktop/dist/

@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 NOTES="${1:?用法: bash release/publish.sh \"這版改了什麼\"}"
 REPO="Billy85276/ai-quota-widget"
-SITE="release/site"
+SITE="web"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -30,7 +30,7 @@ NOTES="$NOTES" BUILD="$WORK/build.json" python -c '
 import json, os
 build = json.load(open(os.environ["BUILD"], encoding="utf-8"))
 build.update(apkUrl="ai-quota.apk", notes=os.environ["NOTES"])
-json.dump(build, open("release/site/update.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+json.dump(build, open("web/update.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 '
 cat "$SITE/update.json"; echo
 

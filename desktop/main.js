@@ -1,0 +1,131 @@
+// Windows 桌面版：系統匣圖示 + 小面板。畫面與瀏覽器版共用（由本機伺服器提供）。
+"use strict";
+const { app, BrowserWindow, Tray, Menu, shell, screen, nativeImage, dialog, ipcMain } = require("electron");
+const path = require("path");
+const fs = require("fs");
+const { createService, startServer, PORT } = require("./server");
+
+const asset = (name) => path.join(__dirname, "assets", name);
+const webDir = app.isPackaged ? path.join(process.resourcesPath, "web") : path.join(__dirname, "..", "web");
+const POPUP = `http://127.0.0.1:${PORT}/?view=popup`;
+const WIDTH = 400;
+let tray = null, win = null, service = null, quitting = false, pinned = false, hiddenAt = 0;
+
+const percent = (c) => (c.used === null ? "–" : Math.round(c.used) + "%");
+function showInTray(data) {
+  if (!tray) return;
+  const lines = [];
+  let worst = 0;
+  const seen = new Set();
+  for (const a of data.accounts) {
+    if (seen.has(a.vendor)) continue;
+    seen.add(a.vendor);
+    const label = { claude: "Claude", codex: "Codex", antigravity: "Antigravity" }[a.vendor];
+    lines.push(a.fetchedAt ? `${label}  5h ${percent(a.short)}  週 ${percent(a.long)}` : `${label}  ${a.error ? "讀取失敗" : "–"}`);
+    worst = Math.max(worst, a.short.used || 0, a.long.used || 0);
+  }
+  // Windows 的系統匣提示最多約 127 個字。
+  tray.setToolTip(["AI 額度（已用）", ...lines].join("\n").slice(0, 127));
+  tray.setImage(nativeImage.createFromPath(asset(worst >= 95 ? "tray-full.png" : worst >= 80 ? "tray-warn.png" : "tray-ok.png")).resize({ width: 16, height: 16 }));
+}
+
+function placeNearTray() {
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const { height } = win.getBounds();
+  win.setBounds({ x: area.x + area.width - WIDTH - 10, y: area.y + area.height - height - 10, width: WIDTH, height });
+}
+// 內容變高變矮時，底邊留在原位。
+function fitHeight(wanted) {
+  if (!win || !Number.isFinite(wanted)) return;
+  const bounds = win.getBounds();
+  const area = screen.getDisplayMatching(bounds).workArea;
+  const height = Math.max(160, Math.min(Math.round(wanted), area.height - 20));
+  if (height === bounds.height) return;
+  const y = Math.max(area.y + 10, Math.min(bounds.y + bounds.height - height, area.y + area.height - height - 10));
+  win.setBounds({ x: bounds.x, y, width: WIDTH, height });
+}
+const fromPanel = (event) => win && event.sender === win.webContents;
+ipcMain.on("aiq:resize", (event, height) => fromPanel(event) && fitHeight(height));
+ipcMain.on("aiq:hide", (event) => fromPanel(event) && win.hide());
+ipcMain.on("aiq:pin", (event, value) => { if (fromPanel(event)) pinned = Boolean(value); });
+function openPanel() {
+  if (!win) {
+    win = new BrowserWindow({
+      width: WIDTH, height: 360, show: false, title: "AI 額度", icon: asset("icon.ico"),
+      frame: false, transparent: true, resizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true,
+      webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    // 點到別的地方就收起（按了圖釘則留著）。
+    win.on("blur", () => { if (!pinned && !process.env.AIQ_CAPTURE) { hiddenAt = Date.now(); win.hide(); } });
+    win.loadURL(POPUP);
+    // 關閉或最小化＝收進系統匣；要結束用匣圖示的「結束」。
+    win.on("close", (event) => { if (!quitting) { event.preventDefault(); win.hide(); } });
+    win.on("minimize", () => win.hide());
+    win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith("https://")) shell.openExternal(url); return { action: "deny" }; });
+    win.once("ready-to-show", () => { placeNearTray(); win.show(); win.focus(); });
+    return;
+  }
+  placeNearTray();
+  win.show();
+  win.focus();
+}
+
+function menu() {
+  return Menu.buildFromTemplate([
+    { label: "開啟面板", click: openPanel },
+    { label: "在瀏覽器開啟", click: () => shell.openExternal(`http://127.0.0.1:${PORT}/`) },
+    { label: "重新整理", click: () => { service.quota(true); win?.webContents.reload(); } },
+    { type: "separator" },
+    { label: "開機時自動啟動", type: "checkbox", checked: app.getLoginItemSettings({ args: ["--hidden"] }).openAtLogin, click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked, args: ["--hidden"] }) },
+    { label: "檢查更新", click: () => checkUpdate(true) },
+    { label: `版本 ${app.getVersion()}`, enabled: false },
+    { type: "separator" },
+    { label: "結束", click: () => { quitting = true; app.quit(); } },
+  ]);
+}
+
+function checkUpdate(manual) {
+  if (!app.isPackaged) return manual && dialog.showMessageBox({ message: "開發模式不檢查更新" });
+  const { autoUpdater } = require("electron-updater");
+  autoUpdater.removeAllListeners();
+  autoUpdater.on("update-not-available", () => manual && dialog.showMessageBox({ message: "已是最新版本" }));
+  autoUpdater.on("error", (error) => manual && dialog.showMessageBox({ type: "warning", message: "檢查更新失敗", detail: error.message }));
+  autoUpdater.on("update-downloaded", async (info) => {
+    const answer = await dialog.showMessageBox({ message: `新版本 ${info.version} 已下載`, buttons: ["立即更新", "稍後"], defaultId: 0, cancelId: 1 });
+    if (answer.response === 0) { quitting = true; autoUpdater.quitAndInstall(); }
+  });
+  autoUpdater.checkForUpdates().catch(() => {});
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on("second-instance", openPanel);
+  app.on("window-all-closed", () => {});
+  app.on("before-quit", () => { quitting = true; });
+  app.whenReady().then(async () => {
+    app.setAppUserModelId("app.aiquota.desktop");
+    service = createService(app.getPath("userData"), showInTray);
+    try { await startServer(service, webDir); }
+    catch (error) {
+      dialog.showErrorBox("AI 額度無法啟動", `本機連接埠 ${PORT} 被占用。\n${error.message}`);
+      return app.quit();
+    }
+    tray = new Tray(nativeImage.createFromPath(asset("tray-ok.png")).resize({ width: 16, height: 16 }));
+    tray.setToolTip("AI 額度：讀取中…");
+    // 面板開著時點匣圖示：失焦已經把它收起，這一下不要又打開。
+    tray.on("click", () => { if (win?.isVisible()) win.hide(); else if (Date.now() - hiddenAt > 400) openPanel(); });
+    tray.on("right-click", () => tray.popUpContextMenu(menu()));
+    if (!process.argv.includes("--hidden")) openPanel();
+    await service.quota(false);
+    setInterval(() => service.quota(true), 5 * 60e3);
+    checkUpdate(false);
+    // 截圖模式（做教學用）：畫面讀完後存圖。
+    if (process.env.AIQ_CAPTURE) {
+      openPanel();
+      setTimeout(async () => {
+        fs.writeFileSync(process.env.AIQ_CAPTURE, (await win.webContents.capturePage()).toPNG());
+        console.log("captured", process.env.AIQ_CAPTURE, tray.getBounds());
+      }, 6000);
+    }
+  });
+}

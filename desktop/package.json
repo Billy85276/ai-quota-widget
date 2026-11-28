@@ -1,0 +1,69 @@
+{
+  "name": "ai-quota-desktop",
+  "productName": "AI 額度",
+  "version": "1.0.0",
+  "description": "Claude / Codex / Antigravity 額度的系統匣工具",
+  "author": "AI Quota",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  },
+  "devDependencies": {
+    "electron": "^38.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "app.aiquota.desktop",
+    "productName": "AI 額度",
+    "files": [
+      "main.js",
+      "preload.js",
+      "server.js",
+      "readers.js",
+      "assets/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../web",
+        "to": "web",
+        "filter": [
+          "index.html",
+          "app.css",
+          "app.js",
+          "backend.js",
+          "themes.js",
+          "icon.png",
+          "manifest.webmanifest"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "AI-Quota-Setup.exe",
+      "shortcutName": "AI 額度"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://ai-quota-widget-livid.vercel.app/desktop/"
+      }
+    ],
+    "electronLanguages": [
+      "zh-TW",
+      "en-US"
+    ],
+    "compression": "maximum"
+  }
+}

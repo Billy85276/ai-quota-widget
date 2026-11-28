@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0c0f14">
+<title>AI 額度</title>
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="shell">
+  <header class="head">
+    <span class="dot" id="dot"></span><b>AI 額度</b><span class="time" id="status"></span>
+    <button class="ib" id="themeBtn" title="切換主題" aria-label="切換主題"></button>
+    <button class="ib" id="accountsBtn" title="帳號" aria-label="帳號"></button>
+    <button class="ib" id="settingsBtn" title="設定" aria-label="設定"></button>
+    <button class="ib" id="refresh" title="重新整理" aria-label="重新整理"></button>
+    <button class="ib desktop-only" id="pinBtn" title="固定視窗（點其他地方也不收起）" aria-label="固定視窗"></button>
+    <button class="ib desktop-only" id="closeBtn" title="收進系統匣" aria-label="收進系統匣"></button>
+  </header>
+  <section class="drawer" id="themeMenu" hidden></section>
+  <p class="warn" id="notice" hidden></p>
+  <div id="cards"></div>
+  <section class="drawer" id="accountsPanel" hidden></section>
+  <section class="drawer" id="settingsPanel" hidden></section>
+</main>
+<section class="downloads full-only" id="downloads">
+  <a class="btn" href="ai-quota.apk" data-remote>Android 安裝檔（桌面小工具）</a>
+  <a class="btn" href="desktop/AI-Quota-Setup.exe" data-remote>Windows 桌面版（系統匣）</a>
+  <p>非官方工具。登入資料存在你自己的裝置；網頁版查詢時會經過本站的轉送程式送到各服務，本站不儲存。各服務條款不一定允許第三方讀取額度，請自行評估。Android 版改自 ZepiGit 的 Usage Limits（MIT）。</p>
+</section>
+<input type="file" id="file" accept="application/json" hidden>
+<dialog id="dialog"></dialog>
+<script src="themes.js"></script>
+<script src="backend.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
