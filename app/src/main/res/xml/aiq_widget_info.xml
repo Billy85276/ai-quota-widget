@@ -10,6 +10,6 @@
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:description="@string/aiq_widget_description"
-    android:previewImage="@drawable/aiq_ic_claude"
+    android:previewImage="@drawable/aiq_widget_preview"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/glance_default_loading_layout" />

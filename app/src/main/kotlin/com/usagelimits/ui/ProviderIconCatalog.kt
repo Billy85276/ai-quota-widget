@@ -33,7 +33,22 @@ data class ProviderIconChoice(
 }
 
 object ProviderIconCatalog {
-    fun choices(provider: ProviderId): List<ProviderIconChoice> = when (provider) {
+    /** This fork's own marks come first, so they are what shows unless another one is chosen. */
+    fun choices(provider: ProviderId): List<ProviderIconChoice> =
+        listOfNotNull(ownMark(provider)) + upstreamChoices(provider)
+
+    private fun ownMark(provider: ProviderId): ProviderIconChoice? {
+        if (!com.usagelimits.aiquota.AiQuotaFeatures.SLIM) return null
+        val drawable = when (provider) {
+            ProviderId.CLAUDE -> R.drawable.aiq_ic_claude
+            ProviderId.CODEX -> R.drawable.aiq_ic_codex
+            ProviderId.ANTIGRAVITY -> R.drawable.aiq_ic_antigravity
+            else -> return null
+        }
+        return ProviderIconChoice("aiq-${provider.id}", provider.displayName, null, drawable)
+    }
+
+    private fun upstreamChoices(provider: ProviderId): List<ProviderIconChoice> = when (provider) {
         ProviderId.CLAUDE -> listOf(
             ProviderIconChoice("claudecode-color", "Claude Code", IconStyle.COLOR, R.drawable.icon_claudecode_color,
                 backedShadeArtwork = R.drawable.status_icon_artwork_claudecode_color),
