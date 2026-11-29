@@ -10,7 +10,7 @@ const ICONS = {
 };
 const el = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const prefs = { theme: 5, mode: "已用", every: 5, primary: {}, open: {}, ...store.get("prefs", {}) };
+const prefs = { theme: 5, mode: "已用", every: 5, clock: "24", primary: {}, open: {}, ...store.get("prefs", {}) };
 const savePrefs = () => store.set("prefs", prefs);
 const desktop = window.aiqDesktop || null;
 let accounts = [];
@@ -29,7 +29,8 @@ if (backend.kind === "demo") el("demoBar").hidden = false;
 
 const clock = (at) => {
   const d = new Date(at), now = new Date(), pad = (n) => String(n).padStart(2, "0");
-  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  // 12 小時制寫成 5:40pm（欄位窄，不用「下午 5:40」）。
+  const time = prefs.clock === "12" ? `${d.getHours() % 12 || 12}:${pad(d.getMinutes())}${d.getHours() < 12 ? "am" : "pm"}` : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   return d.toDateString() === now.toDateString() ? time : `${d.getMonth() + 1}/${d.getDate()} ${time}`;
 };
 const color = (u) => (u >= 95 ? "#ef4444" : u >= 80 ? "#f97316" : u >= 60 ? "#eab308" : "#10b981");
@@ -92,7 +93,7 @@ function renderPanels() {
   }
   if (panel === "settingsPanel") {
     const seg = (key, options, text = (o) => o) => `<div class="seg">${options.map((o) => `<button class="${prefs[key] === o ? "on" : ""}" data-pref="${key}" data-value="${o}">${text(o)}</button>`).join("")}</div>`;
-    el("settingsPanel").innerHTML = `<h2>設定</h2><div class="row">百分比顯示${seg("mode", ["已用", "剩餘"])}</div><div class="row">自動更新${seg("every", [5, 15, 30, 60], (m) => m + " 分")}</div>` +
+    el("settingsPanel").innerHTML = `<h2>設定</h2><div class="row">百分比顯示${seg("mode", ["已用", "剩餘"])}</div><div class="row">自動更新${seg("every", [5, 15, 30, 60], (m) => m + " 分")}</div><div class="row">時間格式${seg("clock", ["24", "12"], (o) => o + " 小時")}</div>` +
       (backend.kind === "web" ? `<div class="row">帳號備份<div class="seg"><button id="export">匯出</button><button id="import">匯入</button></div></div>` : "");
   }
 }

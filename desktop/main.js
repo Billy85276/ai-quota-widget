@@ -4,6 +4,7 @@ const { app, BrowserWindow, Tray, Menu, shell, screen, nativeImage, dialog, ipcM
 const path = require("path");
 const fs = require("fs");
 const { createService, startServer, PORT } = require("./server");
+const trayIcon = require("./trayicon");
 
 const asset = (name) => path.join(__dirname, "assets", name);
 const webDir = app.isPackaged ? path.join(process.resourcesPath, "web") : path.join(__dirname, "..", "web");
@@ -12,21 +13,30 @@ const WIDTH = 400;
 let tray = null, win = null, service = null, quitting = false, pinned = false, hiddenAt = 0;
 
 const percent = (c) => (c.used === null ? "–" : Math.round(c.used) + "%");
+const VENDOR_ORDER = ["claude", "codex", "antigravity"];
+
+// 系統匣圖示：三根長條（Claude／Codex／Antigravity），高度與顏色隨用量變化；各種螢幕縮放都附上對應大小。
+function trayImage(usedList) {
+  const image = nativeImage.createFromBuffer(trayIcon.png(16, usedList), { scaleFactor: 1 });
+  for (const scale of [1.25, 1.5, 2]) image.addRepresentation({ scaleFactor: scale, buffer: trayIcon.png(Math.round(16 * scale), usedList) });
+  return image;
+}
+
 function showInTray(data) {
   if (!tray) return;
   const lines = [];
-  let worst = 0;
-  const seen = new Set();
+  const used = {};
   for (const a of data.accounts) {
-    if (seen.has(a.vendor)) continue;
-    seen.add(a.vendor);
+    if (a.vendor in used) continue;
     const label = { claude: "Claude", codex: "Codex", antigravity: "Antigravity" }[a.vendor];
     lines.push(a.fetchedAt ? `${label}  5h ${percent(a.short)}  週 ${percent(a.long)}` : `${label}  ${a.error ? "讀取失敗" : "–"}`);
-    worst = Math.max(worst, a.short.used || 0, a.long.used || 0);
+    const values = [a.short.used, a.long.used].filter((v) => typeof v === "number");
+    used[a.vendor] = a.fetchedAt && values.length ? Math.max(...values) : null;
   }
   // Windows 的系統匣提示最多約 127 個字。
-  tray.setToolTip(["AI 額度（已用）", ...lines].join("\n").slice(0, 127));
-  tray.setImage(nativeImage.createFromPath(asset(worst >= 95 ? "tray-full.png" : worst >= 80 ? "tray-warn.png" : "tray-ok.png")).resize({ width: 16, height: 16 }));
+  tray.setToolTip(["AI 額度（已用）", ...lines].join("
+").slice(0, 127));
+  tray.setImage(trayImage(VENDOR_ORDER.map((v) => used[v] ?? null)));
 }
 
 function placeNearTray() {
@@ -110,7 +120,7 @@ else {
       dialog.showErrorBox("AI 額度無法啟動", `本機連接埠 ${PORT} 被占用。\n${error.message}`);
       return app.quit();
     }
-    tray = new Tray(nativeImage.createFromPath(asset("tray-ok.png")).resize({ width: 16, height: 16 }));
+    tray = new Tray(trayImage([null, null, null]));
     tray.setToolTip("AI 額度：讀取中…");
     // 面板開著時點匣圖示：失焦已經把它收起，這一下不要又打開。
     tray.on("click", () => { if (win?.isVisible()) win.hide(); else if (Date.now() - hiddenAt > 400) openPanel(); });
