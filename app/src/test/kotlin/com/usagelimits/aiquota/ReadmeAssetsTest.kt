@@ -176,12 +176,12 @@ class ReadmeWidgetAssetsTest {
         val themes = StringBuilder("[\n")
         WidgetTheme.entries.forEachIndexed { index, theme ->
             val n = "%02d".format(index)
-            render("widget-$n-${theme.id}-medium.png", 360, 270, frame(theme, PercentDisplay.USED, emptySet()))
+            render("widget-$n-${theme.id}-medium.png", 360, 290, frame(theme, PercentDisplay.USED, emptySet()))
             render(
-                "widget-$n-${theme.id}-large.png", 360, 390,
+                "widget-$n-${theme.id}-large.png", 360, 320,
                 frame(theme, PercentDisplay.USED, setOf("codex", "antigravity")),
             )
-            render("widget-remaining-$n-${theme.id}-medium.png", 360, 270, frame(theme, PercentDisplay.LEFT, emptySet()))
+            render("widget-remaining-$n-${theme.id}-medium.png", 360, 290, frame(theme, PercentDisplay.LEFT, emptySet()))
             themes.append(
                 "  {\"index\": $index, \"code\": \"${theme.id}\", \"name\": \"${context.getString(theme.nameRes)}\", " +
                     "\"tone\": \"${if (theme.light) "light" else "dark"}\", \"dark\": ${!theme.light}}" +
@@ -197,7 +197,10 @@ class ReadmeWidgetAssetsTest {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "zh-rTW-w393dp-h932dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class ReadmeAppAssetsTest {
+open class ReadmeAppAssetsTest {
+
+    /** Which screens this run saves; the overview needs a taller phone to show all five accounts. */
+    protected open val screens: Set<String> = setOf("settings", "add-account", "detail")
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
@@ -219,34 +222,34 @@ class ReadmeAppAssetsTest {
     private fun usage(account: ProviderAccount, minutesAgo: Long, vararg windows: UsageWindow) =
         AccountUsage(account, UsageSnapshot(account.localId, now - minutesAgo * 60_000, SnapshotStatus.OK, windows.toList()))
 
-    private val gemini = "Gemini Models"
+    private val gemini = "Gemini 模型"
 
     private val claude = usage(
         account("c", ProviderId.CLAUDE, "demo@example.com", "Max 5x"), 2,
-        window("5h", "5h limit", WindowCategory.FIVE_HOUR, 18.0, 18_000, 3 * hour + 5 * 60_000),
-        window("week", "Weekly", WindowCategory.WEEKLY, 42.0, 604_800, 3 * 24 * hour + 10 * hour),
+        window("5h", "5 小時額度", WindowCategory.FIVE_HOUR, 18.0, 18_000, 3 * hour + 5 * 60_000),
+        window("week", "每週", WindowCategory.WEEKLY, 42.0, 604_800, 3 * 24 * hour + 10 * hour),
     )
     private val accounts = listOf(
         claude,
         usage(
             account("x1", ProviderId.CODEX, "mia@example.com", "Plus"), 3,
-            window("5h", "5h limit", WindowCategory.FIVE_HOUR, 64.0, 18_000, 100 * 60_000L),
-            window("week", "Weekly", WindowCategory.WEEKLY, 81.0, 604_800, 4 * 24 * hour),
+            window("5h", "5 小時額度", WindowCategory.FIVE_HOUR, 64.0, 18_000, 100 * 60_000L),
+            window("week", "每週", WindowCategory.WEEKLY, 81.0, 604_800, 4 * 24 * hour),
         ),
         usage(
             account("x2", ProviderId.CODEX, "kai@example.com", "Pro"), 3,
-            window("5h", "5h limit", WindowCategory.FIVE_HOUR, 12.0, 18_000, 4 * hour + 20 * 60_000),
-            window("week", "Weekly", WindowCategory.WEEKLY, 97.0, 604_800, 2 * 24 * hour + hour),
+            window("5h", "5 小時額度", WindowCategory.FIVE_HOUR, 12.0, 18_000, 4 * hour + 20 * 60_000),
+            window("week", "每週", WindowCategory.WEEKLY, 97.0, 604_800, 2 * 24 * hour + hour),
         ),
         usage(
             account("g1", ProviderId.ANTIGRAVITY, "lin@example.com", "Pro"), 4,
-            window("5h", "5h limit", WindowCategory.FIVE_HOUR, 33.0, 18_000, 2 * hour + 40 * 60_000, gemini, UsageScope.MODEL),
-            window("week", "Weekly", WindowCategory.WEEKLY, 64.0, 604_800, 5 * 24 * hour, gemini, UsageScope.MODEL),
+            window("5h", "5 小時額度", WindowCategory.FIVE_HOUR, 33.0, 18_000, 2 * hour + 40 * 60_000, gemini, UsageScope.MODEL),
+            window("week", "每週", WindowCategory.WEEKLY, 64.0, 604_800, 5 * 24 * hour, gemini, UsageScope.MODEL),
         ),
         usage(
             account("g2", ProviderId.ANTIGRAVITY, "sam@example.com", "Free"), 4,
-            window("5h", "5h limit", WindowCategory.FIVE_HOUR, 81.0, 18_000, 55 * 60_000L, gemini, UsageScope.MODEL),
-            window("week", "Weekly", WindowCategory.WEEKLY, 97.0, 604_800, 6 * 24 * hour, gemini, UsageScope.MODEL),
+            window("5h", "5 小時額度", WindowCategory.FIVE_HOUR, 81.0, 18_000, 55 * 60_000L, gemini, UsageScope.MODEL),
+            window("week", "每週", WindowCategory.WEEKLY, 97.0, 604_800, 6 * 24 * hour, gemini, UsageScope.MODEL),
         ),
     )
 
@@ -327,13 +330,21 @@ class ReadmeAppAssetsTest {
             compose.runOnIdle { theme = appTheme }
             compose.waitForIdle()
             go(Destination.Overview.route)
-            save("overview", variant)
+            if ("overview" in screens) save("overview", variant)
             go(Destination.Settings.route)
-            save("settings", variant)
+            if ("settings" in screens) save("settings", variant)
             go("capture-add")
-            save("add-account", variant)
+            if ("add-account" in screens) save("add-account", variant)
             go("capture-detail")
-            save("detail", variant)
+            if ("detail" in screens) save("detail", variant)
         }
     }
+}
+
+/** The overview on a tall phone, so every account is on screen at once. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "zh-rTW-w393dp-h1120dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ReadmeAppOverviewAssetsTest : ReadmeAppAssetsTest() {
+    override val screens: Set<String> = setOf("overview")
 }

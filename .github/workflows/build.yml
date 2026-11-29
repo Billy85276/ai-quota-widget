@@ -120,7 +120,7 @@ jobs:
         env:
           ANDROID_KEYSTORE_PATH: ''
           README_ASSETS_DIR: ${{ github.workspace }}/readme-src
-        run: ./gradlew --no-daemon testDebugUnitTest --tests 'com.usagelimits.aiquota.ReadmeWidgetAssetsTest' --tests 'com.usagelimits.aiquota.ReadmeAppAssetsTest'
+        run: ./gradlew --no-daemon testDebugUnitTest --tests 'com.usagelimits.aiquota.Readme*'
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -135,6 +135,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p docs/images/aiq/readme-src
+          rm -f docs/images/aiq/readme-src/*
           cp readme-src/* docs/images/aiq/readme-src/
           git config user.name 'github-actions'
           git config user.email 'github-actions@users.noreply.github.com'
