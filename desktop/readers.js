@@ -15,14 +15,14 @@ const workDir = () => {
 function findExe(name) {
   const home = os.homedir();
   const extra = {
-    claude: [path.join(home, ".local", "bin", "claude.exe"), path.join(process.env.APPDATA || "", "npm", "claude.cmd")],
-    codex: [path.join(process.env.APPDATA || "", "npm", "codex.cmd"), path.join(home, ".local", "bin", "codex.exe")],
-    agy: [path.join(process.env.LOCALAPPDATA || "", "agy", "bin", "agy.exe")],
+    claude: [path.join(home, ".local", "bin", "claude.exe"), path.join(process.env.APPDATA || "", "npm", "claude.cmd"), path.join(home, "AppData", "Roaming", "npm", "claude.cmd")],
+    codex: [path.join(process.env.APPDATA || "", "npm", "codex.cmd"), path.join(home, ".local", "bin", "codex.exe"), path.join(home, "AppData", "Roaming", "npm", "codex.cmd")],
+    agy: [path.join(process.env.LOCALAPPDATA || "", "agy", "bin", "agy.exe"), path.join(home, "AppData", "Local", "agy", "bin", "agy.exe"), path.join(home, ".local", "bin", "agy.exe")],
   }[name];
   let found = [];
   try { found = execFileSync("where.exe", [name], { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }).split(/\r?\n/); } catch { /* 不在 PATH */ }
   const hit = [...found, ...extra].find((p) => p && /\.(exe|cmd|bat)$/i.test(p) && fs.existsSync(p));
-  if (!hit) throw new Error(`這台電腦找不到 ${name} 指令，請先安裝官方 CLI`);
+  if (!hit) throw new Error(name === "agy" ? "這台電腦沒有安裝 Antigravity CLI（agy）。可改用手機版直接登入，或裝好官方 CLI 並登入後按重新整理" : `這台電腦找不到 ${name} 指令，請先安裝官方 CLI`);
   return hit;
 }
 

@@ -45,12 +45,30 @@ test("不同狀況畫出不同顏色，高度跟著用量", () => {
   assert.equal(pixel(rgba, size, 13, 3)[3], 255);
 });
 
-test("讀不到的長條是灰色矮條，四周透明", () => {
+test("沒有數據的那一家：不畫長條、沒有任何百分比；其他家照畫", () => {
   const size = 16;
-  const rgba = pixels(size, [null, undefined, null]);
-  const base = pixel(rgba, size, 3, 14);
-  assert.ok(Math.abs(base[0] - 148) < 8 && base[3] === 255);
-  assert.equal(pixel(rgba, size, 0, 0)[3], 0);
+  const rgba = pixels(size, [50, null, 70]);
+  // 中間那一根完全透明（x 約 6–10 整欄）
+  for (let y = 0; y < size; y++) for (let x = 6; x <= 9; x++) assert.equal(pixel(rgba, size, x, y)[3], 0, `(${x},${y}) 應該透明`);
+  assert.ok(pixel(rgba, size, 3, 14)[3] === 255 && pixel(rgba, size, 13, 14)[3] === 255);
+  // 全部沒數據：整張透明（主程式會改用固定的程式圖示）
+  assert.ok(pixels(size, [null, undefined, null]).every((v) => v === 0));
+});
+
+test("只顯示最吃緊的一家：上面大圖、下面橫條；沒數據時什麼都不畫", () => {
+  const size = 32;
+  const rgba = pixels(size, [10, 97, 40], { mode: "focus" });
+  assert.ok(pixel(rgba, size, 16, 8)[3] > 200, "中間偏上應有 Codex 小圖");
+  const bar = pixel(rgba, size, 4, 28); // 橫條最左端：97% → 紅
+  assert.ok(bar[0] > 200 && bar[1] < 100, `橫條應為紅色 ${bar}`);
+  assert.ok(pixels(size, [null, null, null], { mode: "focus" }).every((v) => v === 0));
+});
+
+test("沒有數據時小圖變淡（保留位置），有數據時是原本亮度", () => {
+  const size = 32;
+  const dim = pixel(pixels(size, [null, 50, 50], { logoPosition: "top", logoSize: "large" }), size, 5, 3);
+  const lit = pixel(pixels(size, [50, 50, 50], { logoPosition: "top", logoSize: "large" }), size, 5, 3);
+  assert.ok(dim[3] > 0 && dim[3] < lit[3] * 0.6, `dim ${dim[3]} lit ${lit[3]}`);
 });
 
 test("小圖放上緣或下緣：長條讓位、小圖有顏色、去背處透明", () => {

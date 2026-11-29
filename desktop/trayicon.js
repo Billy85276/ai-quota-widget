@@ -18,12 +18,16 @@ function level(used) {
   return used >= 95 ? "full" : used >= 80 ? "high" : used >= 60 ? "mid" : "ok";
 }
 
-// 以 16×16 為基準的座標：三根寬 4 的長條，左右各留 1，條間 1。
-const BARS = [[1, 5], [6, 10], [11, 15]];
+// 以 16×16 為基準的座標。
+const BARS = [[1, 5], [6, 10], [11, 15]]; // 三根寬 4 的長條，左右各留 1，條間 1
 const TOP = 1, BOTTOM = 15, RADIUS = 1;
 const VENDORS = ["claude", "codex", "antigravity"];
-const LOGO_SIZES = { small: 3, medium: 4, large: 5 }; // 小圖在 16 格座標裡的邊長
-const DEFAULTS = { logoPosition: "off", logoSize: "medium" }; // off＝不顯示；top＝上緣；bottom＝下緣
+const LOGO_SIZES = { small: 4, medium: 5, large: 16 / 3 }; // 小圖邊長（16 格座標）；large＝剛好占滿三分之一寬
+// mode：bars＝三根長條（可加小圖）；focus＝只畫最吃緊的那一家（大圖＋一條橫條）；app＝固定的程式圖示（由主程式處理）
+const DEFAULTS = { mode: "bars", logoPosition: "off", logoSize: "medium" }; // logoPosition：off／top／bottom
+const MISSING_ALPHA = 0.3; // 沒有數據的那一家，小圖淡淡地放著；不畫長條、不顯示百分比
+
+const isKnown = (used) => typeof used === "number" && !Number.isNaN(used);
 
 function insideRoundedRect(x, y, x0, y0, x1, y1, r) {
   if (x < x0 || x > x1 || y < y0 || y > y1) return false;
@@ -52,23 +56,59 @@ function sampleLogo(data, size, u, v) {
   return [out[0] / alpha, out[1] / alpha, out[2] / alpha, alpha];
 }
 
-/** usedList：最多三個數字（或 null）。options：{ logoPosition, logoSize }。回傳 size×size 的 RGBA 像素。 */
-function pixels(size, usedList, options = {}) {
-  const { logoPosition, logoSize } = { ...DEFAULTS, ...options };
-  const logos = logoPosition === "off" ? null : require("./logos");
+/** 把要畫的東西排成清單（先出現的先贏）：每一項 hit(x, y) 回傳 [r,g,b,a(0–1)] 或 null。 */
+function layout(usedList, options) {
+  const { mode, logoPosition, logoSize } = { ...DEFAULTS, ...options };
+  const logos = require("./logos");
+  const logoItem = (vendorIndex, x0, y0, w, h, dim) => ({
+    hit: (x, y) => {
+      if (x < x0 || x >= x0 + w || y < y0 || y >= y0 + h) return null;
+      const pixel = sampleLogo(logos[VENDORS[vendorIndex]], logos.SIZE, (x - x0) / w, (y - y0) / h);
+      return pixel ? [pixel[0], pixel[1], pixel[2], (pixel[3] / 255) * (dim ? MISSING_ALPHA : 1)] : null;
+    },
+  });
+  const barItems = (x0, x1, top, bottom, fillTop, color) => [
+    { hit: (x, y) => (y >= fillTop && insideRoundedRect(x, y, x0, top, x1, bottom, RADIUS) ? [...color, 1] : null) },
+    { hit: (x, y) => (insideRoundedRect(x, y, x0, top, x1, bottom, RADIUS) ? [...TRACK, 0.5] : null) },
+  ];
+  const items = [];
+
+  if (mode === "focus") {
+    // 只畫最吃緊的那一家：上面一張大圖，下面一條橫條（寬度＝已用比例、顏色＝狀況）
+    let best = -1;
+    usedList.forEach((used, i) => { if (isKnown(used) && (best < 0 || used > usedList[best])) best = i; });
+    if (best >= 0) {
+      const used = Math.min(100, Math.max(0, usedList[best]));
+      items.push(logoItem(best, 3, 0.5, 10, 10, false));
+      const x0 = 1, x1 = 15, y0 = 12, y1 = 15;
+      const fillRight = x0 + Math.max(2, (used / 100) * (x1 - x0));
+      items.push({ hit: (x, y) => (x <= fillRight && insideRoundedRect(x, y, x0, y0, x1, y1, 1) ? [...COLORS[level(used)], 1] : null) });
+      items.push({ hit: (x, y) => (insideRoundedRect(x, y, x0, y0, x1, y1, 1) ? [...TRACK, 0.5] : null) });
+    }
+    return items;
+  }
+
+  const withLogos = logoPosition !== "off";
   const L = LOGO_SIZES[logoSize] || LOGO_SIZES.medium;
-  // 有小圖時，長條縮短，讓出上緣或下緣的一排
-  const barTop = logos && logoPosition === "top" ? TOP + L + 1 : TOP;
-  const barBottom = logos && logoPosition === "bottom" ? BOTTOM - L - 1 : BOTTOM;
+  const barTop = withLogos && logoPosition === "top" ? TOP + L + 1 : TOP;
+  const barBottom = withLogos && logoPosition === "bottom" ? BOTTOM - L - 1 : BOTTOM;
   const logoTop = logoPosition === "top" ? TOP : BOTTOM - L;
+  BARS.forEach(([x0, x1], i) => {
+    const used = usedList[i];
+    const cx = (16 / 6) * (2 * i + 1);
+    if (withLogos) items.push(logoItem(i, cx - L / 2, logoTop, L, L, !isKnown(used)));
+    if (!isKnown(used)) return; // 沒有數據：不畫長條
+    const height = Math.max(2, Math.round((Math.min(100, Math.max(0, used)) / 100) * (barBottom - barTop)));
+    items.push(...barItems(x0, x1, barTop, barBottom, barBottom - height, COLORS[level(used)]));
+  });
+  return items;
+}
+
+/** usedList：最多三個數字（或 null）。options：{ mode, logoPosition, logoSize }。回傳 size×size 的 RGBA 像素。 */
+function pixels(size, usedList, options = {}) {
+  const items = layout(usedList, options);
   const out = Buffer.alloc(size * size * 4);
   const SS = 4; // 每個像素取 4×4 個樣本做邊緣平滑
-  const bars = BARS.map(([x0, x1], i) => {
-    const used = usedList[i];
-    const known = typeof used === "number" && !Number.isNaN(used);
-    const height = known ? Math.max(2, Math.round((Math.min(100, Math.max(0, used)) / 100) * (barBottom - barTop))) : 3;
-    return { x0, x1, cx: (x0 + x1) / 2, color: COLORS[level(known ? used : null)], fillTop: barBottom - height };
-  });
   const samples = SS * SS;
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
@@ -76,20 +116,11 @@ function pixels(size, usedList, options = {}) {
       for (let sy = 0; sy < SS; sy++) {
         for (let sx = 0; sx < SS; sx++) {
           const x = ((px + (sx + 0.5) / SS) / size) * 16, y = ((py + (sy + 0.5) / SS) / size) * 16;
-          let done = false;
-          for (let i = 0; i < bars.length && !done; i++) {
-            const bar = bars[i];
-            if (logos && x >= bar.cx - L / 2 && x < bar.cx + L / 2 && y >= logoTop && y < logoTop + L) {
-              const pixel = sampleLogo(logos[VENDORS[i]], logos.SIZE, (x - (bar.cx - L / 2)) / L, (y - logoTop) / L);
-              if (pixel) { const a = pixel[3] / 255; sumA += a; sumR += pixel[0] * a; sumG += pixel[1] * a; sumB += pixel[2] * a; }
-              done = true;
-            } else if (insideRoundedRect(x, y, bar.x0, barTop, bar.x1, barBottom, RADIUS)) {
-              const filled = y >= bar.fillTop;
-              const a = filled ? 1 : 0.5;
-              const c = filled ? bar.color : TRACK;
-              sumA += a; sumR += c[0] * a; sumG += c[1] * a; sumB += c[2] * a;
-              done = true;
-            }
+          for (const item of items) {
+            const c = item.hit(x, y);
+            if (!c || c[3] <= 0) continue;
+            sumA += c[3]; sumR += c[0] * c[3]; sumG += c[1] * c[3]; sumB += c[2] * c[3];
+            break;
           }
         }
       }
@@ -147,4 +178,4 @@ function encodePng(size, rgba) {
 /** 一張系統匣圖示的 PNG。 */
 const png = (size, usedList, options) => encodePng(size, pixels(size, usedList, options));
 
-module.exports = { png, pixels, level, COLORS, LOGO_SIZES, DEFAULTS };
+module.exports = { png, pixels, level, COLORS, LOGO_SIZES, DEFAULTS, isKnown };

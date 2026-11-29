@@ -18,17 +18,20 @@ const VENDOR_ORDER = ["claude", "codex", "antigravity"];
 // 系統匣圖示：三根長條（Claude／Codex／Antigravity），高度與顏色隨用量變化；各種螢幕縮放都附上對應大小。
 // 系統匣圖示設定（小圖放上緣／下緣、大小），存在使用者資料夾。
 const trayFile = () => path.join(app.getPath("userData"), "tray-settings.json");
-const POSITIONS = ["off", "top", "bottom"], SIZES = Object.keys(trayIcon.LOGO_SIZES);
+const MODES = ["bars", "focus", "app"], POSITIONS = ["off", "top", "bottom"], SIZES = Object.keys(trayIcon.LOGO_SIZES);
 let traySettings = { ...trayIcon.DEFAULTS };
 let lastUsed = [null, null, null];
 function loadTraySettings() {
   try {
     const saved = JSON.parse(fs.readFileSync(trayFile(), "utf8"));
+    if (MODES.includes(saved.mode)) traySettings.mode = saved.mode;
     if (POSITIONS.includes(saved.logoPosition)) traySettings.logoPosition = saved.logoPosition;
     if (SIZES.includes(saved.logoSize)) traySettings.logoSize = saved.logoSize;
   } catch {}
 }
 function trayImage(usedList) {
+  // 選了「只顯示應用圖示」，或三家都沒有數據時：用固定的程式圖示，不要讓匣圖示變成空白。
+  if (traySettings.mode === "app" || !usedList.some(trayIcon.isKnown)) return nativeImage.createFromPath(asset("icon.ico"));
   const image = nativeImage.createFromBuffer(trayIcon.png(16, usedList, traySettings), { scaleFactor: 1 });
   for (const scale of [1.25, 1.5, 2]) image.addRepresentation({ scaleFactor: scale, buffer: trayIcon.png(Math.round(16 * scale), usedList, traySettings) });
   return image;
@@ -36,6 +39,7 @@ function trayImage(usedList) {
 ipcMain.handle("aiq:getTray", () => traySettings);
 ipcMain.handle("aiq:setTray", (event, next) => {
   if (!win || event.sender !== win.webContents) return traySettings;
+  if (MODES.includes(next?.mode)) traySettings.mode = next.mode;
   if (POSITIONS.includes(next?.logoPosition)) traySettings.logoPosition = next.logoPosition;
   if (SIZES.includes(next?.logoSize)) traySettings.logoSize = next.logoSize;
   try { fs.writeFileSync(trayFile(), JSON.stringify(traySettings)); } catch {}

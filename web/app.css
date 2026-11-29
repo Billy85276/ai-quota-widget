@@ -18,7 +18,7 @@ button.on, button.primary { background: #2563eb; border-color: #2563eb; color: #
 @keyframes spin { to { transform: rotate(360deg); } }
 
 #cards { display: flex; flex-direction: column; gap: 9px; }
-.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; align-items: stretch; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; align-items: start; }
 .card { background: var(--w-card-bg); border: 1px solid var(--w-card-border); border-radius: 16px; padding: 10px 11px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .who { display: flex; align-items: center; gap: 8px; min-width: 0; margin-bottom: 1px; }
 .who .id { min-width: 0; flex: 1; }
@@ -109,3 +109,27 @@ html.popup .head { -webkit-app-region: drag; }
 html.popup .head button { -webkit-app-region: no-drag; }
 html.popup .full-only { display: none; }
 html:not(.desktop) .desktop-only { display: none; }
+
+/* ---------- 各種螢幕：手機、橫向 16:9、直向 9:16、2K／4K ---------- */
+/* 手機：滿版、開關與說明分兩行，不擠成一團 */
+@media (max-width: 600px) {
+  body { padding: 14px 10px 32px; }
+  .hero { margin-bottom: 14px; }
+  .hero h1 { font-size: 22px; }
+  .hero .lede { flex-basis: 100%; font-size: 13.5px; }
+  .switch { width: 100%; flex-wrap: wrap; row-gap: 2px; }
+  .switch small { flex-basis: 100%; padding-left: 47px; }
+  .downloads .choice { padding: 13px; }
+}
+/* 直向螢幕與平板：一直排到底，整頁放大到好讀 */
+@media (orientation: portrait) {
+  .stage { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .downloads { max-width: 560px; }
+}
+/* 大螢幕：整頁等比放大（版面寬度維持在好讀的範圍，不是只把字體放大） */
+@media (min-width: 700px) and (orientation: portrait) { html:not(.popup) body { zoom: 1.35; } }
+@media (min-width: 1000px) and (orientation: portrait) { html:not(.popup) body { zoom: 1.85; } }
+@media (min-width: 1700px) and (orientation: portrait) { html:not(.popup) body { zoom: 3; } }
+@media (min-width: 1700px) and (orientation: landscape) { html:not(.popup) body { zoom: 1.25; } }
+@media (min-width: 2400px) and (orientation: landscape) { html:not(.popup) body { zoom: 1.75; } }
+@media (min-width: 3400px) and (orientation: landscape) { html:not(.popup) body { zoom: 2.4; } }

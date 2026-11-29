@@ -63,7 +63,9 @@ function bar(label, c, row, wide) {
   const reset = due ? "待更新" : c.resetAt > Date.now() ? clock(c.resetAt) : "";
   return `<div class="${klass}"><span>${label}</span><span class="track"><span class="fill" style="width:${due ? 0 : shown}%;background:${color(c.used)}"></span></span><span class="pct">${due ? "–" : shown + "%"}</span>${wide ? `<span class="rs">${reset}</span>` : ""}</div>`;
 }
-const bars = (pool, row, wide) => bar("5h", pool.short, row, wide) + bar(pool.longKind === "month" ? "月" : "週", pool.long, row, wide);
+// 兩個數字都沒有就完全不畫進度列、不顯示百分比；原因由卡片上的錯誤文字說明。
+const empty = (pool, row) => pool.short.used === null && pool.long.used === null && !isDue(pool.short, row) && !isDue(pool.long, row);
+const bars = (pool, row, wide) => (empty(pool, row) ? (row.fetchedAt && !row.error ? `<div class="err">官方沒有回報用量</div>` : "") : bar("5h", pool.short, row, wide) + bar(pool.longKind === "month" ? "月" : "週", pool.long, row, wide));
 
 function rowsFor(vendor) {
   const list = accounts.filter((a) => a.vendor === vendor).map((a) => quota.accounts.find((q) => q.id === a.id) || { ...a, short: { used: null }, long: { used: null }, pools: [] });
@@ -118,8 +120,10 @@ function renderPanels() {
 // 桌面版專用：系統匣圖示上的三家小圖要不要顯示、放上緣或下緣、多大。
 function trayRows() {
   const seg = (key, options) => `<div class="seg">${options.map(([value, text]) => `<button class="${trayCfg[key] === value ? "on" : ""}" data-tray="${key}:${value}">${text}</button>`).join("")}</div>`;
-  return `<div class="row">系統匣小圖${seg("logoPosition", [["off", "不顯示"], ["top", "上緣"], ["bottom", "下緣"]])}</div>` +
-    (trayCfg.logoPosition === "off" ? "" : `<div class="row">小圖大小${seg("logoSize", [["small", "小"], ["medium", "中"], ["large", "大"]])}</div>`);
+  const bars = trayCfg.mode === "bars";
+  return `<div class="row">系統匣圖示${seg("mode", [["bars", "動態長條"], ["focus", "最吃緊的一家"], ["app", "固定圖示"]])}</div>` +
+    (bars ? `<div class="row">長條上的小圖${seg("logoPosition", [["off", "不顯示"], ["top", "上緣"], ["bottom", "下緣"]])}</div>` : "") +
+    (bars && trayCfg.logoPosition !== "off" ? `<div class="row">小圖大小${seg("logoSize", [["small", "小"], ["medium", "中"], ["large", "大"]])}</div>` : "");
 }
 
 function render() {
