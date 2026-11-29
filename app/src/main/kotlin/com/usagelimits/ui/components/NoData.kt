@@ -2,15 +2,22 @@ package com.usagelimits.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.usagelimits.R
 import com.usagelimits.core.model.ConnectionStatus
+import com.usagelimits.core.model.Severity
 import com.usagelimits.core.model.SnapshotStatus
 import com.usagelimits.core.model.UsageSnapshot
 import com.usagelimits.ui.text.storedMessageText
@@ -57,5 +64,25 @@ internal fun NoDataBlock(snapshot: UsageSnapshot?, kind: NoDataKind, modifier: M
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         StatusChip(label, color)
         Text(reason, style = MaterialTheme.typography.bodySmall, color = UsageColors.Muted)
+        EmptyBars(Modifier.padding(top = 2.dp))
+    }
+}
+
+/**
+ * The 5-hour and weekly bars with nothing in them: a faint track, no fill, no figure, no dash.
+ * They say "not connected yet" rather than leaving a blank, so the screen does not look frozen.
+ */
+@Composable
+private fun EmptyBars(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(R.string.window_label_five_hour, R.string.window_label_weekly).forEach { label ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(label), Modifier.width(84.dp), style = MaterialTheme.typography.bodySmall,
+                    color = UsageColors.Faint, maxLines = 1,
+                )
+                UsageBar(null, Severity.UNKNOWN, Modifier.weight(1f).alpha(0.6f), height = 4.dp)
+            }
+        }
     }
 }

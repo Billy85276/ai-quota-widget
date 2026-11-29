@@ -254,15 +254,27 @@ internal fun noDataReason(context: Context, kind: NoData): String = context.getS
     },
 )
 
-/** A state and a reason in place of the bars: no percentage, no bar, no dash. */
+/** A bar with only its faint track: nothing is filled and no figure is written. */
 @Composable
-private fun NoDataNote(frame: TQuotaFrame, kind: NoData, full: Boolean) {
+private fun EmptyTrack(theme: WidgetTheme, modifier: GlanceModifier) {
+    LinearProgressIndicator(
+        progress = 0f,
+        modifier = modifier,
+        color = ColorProvider(theme.muted),
+        backgroundColor = ColorProvider(theme.track.copy(alpha = 0.55f)),
+    )
+}
+
+/** The state and its reason on one line, above the two empty bars. */
+@Composable
+private fun NoDataNote(frame: TQuotaFrame, kind: NoData) {
     val context = LocalContext.current
     val theme = frame.prefs.theme
     val warn = if (theme.light) Color(0xFFB45309) else Color(0xFFEAB308)
-    Column(GlanceModifier.fillMaxWidth()) {
-        Text(noDataLabel(context, kind), maxLines = 1, style = text(warn, 12, FontWeight.Bold))
-        Text(noDataReason(context, kind), maxLines = if (full) 2 else 1, style = text(theme.muted, 10))
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(noDataLabel(context, kind), maxLines = 1, style = text(warn, 11, FontWeight.Bold))
+        Spacer(GlanceModifier.width(5.dp))
+        Text(noDataReason(context, kind), maxLines = 1, modifier = GlanceModifier.defaultWeight(), style = text(theme.muted, 9))
     }
 }
 
@@ -384,7 +396,9 @@ private fun ProviderCard(
             }
             val noData = account.noData
             if (noData != null) {
-                NoDataNote(frame, noData, full)
+                NoDataNote(frame, noData)
+                Bar(frame, account.main.short, wide, showReset, stale = true, roomy = roomy, empty = true)
+                Bar(frame, account.main.long, wide, showReset, stale = true, roomy = roomy, empty = true)
             } else {
                 Bar(frame, account.main.short, wide, showReset, stale = account.stale, roomy = roomy)
                 Bar(frame, account.main.long, wide, showReset, stale = account.stale, roomy = roomy)
@@ -418,6 +432,8 @@ private fun ProviderCard(
                             val extraNoData = extra.account?.noData ?: NoData.MISSING.takeIf { extra.pool.hasNoFigure }
                             if (extraNoData != null) {
                                 Text(noDataLabel(context, extraNoData), maxLines = 1, style = text(theme.muted, 10))
+                                Bar(frame, extra.pool.short, wide, showReset, stale = true, empty = true)
+                                Bar(frame, extra.pool.long, wide, showReset, stale = true, empty = true)
                             } else {
                                 Bar(frame, extra.pool.short, wide, showReset, stale = account.stale)
                                 Bar(frame, extra.pool.long, wide, showReset, stale = account.stale)
@@ -465,6 +481,8 @@ private fun Bar(
     showReset: Boolean,
     stale: Boolean,
     roomy: Boolean = false,
+    /** Nothing to measure: the bar is drawn with only its faint track, and no figure or reset time. */
+    empty: Boolean = false,
 ) {
     val context = LocalContext.current
     val theme = frame.prefs.theme
@@ -474,8 +492,15 @@ private fun Bar(
     ) {
         Text(
             context.getString(kindLabel(cell.kind)), maxLines = 1,
-            modifier = GlanceModifier.width(sized(frame.prefs.labelWidthDp)), style = text(theme.ink, frame.prefs.labelSp, FontWeight.Bold),
+            modifier = GlanceModifier.width(sized(frame.prefs.labelWidthDp)),
+            style = text(if (empty) theme.muted else theme.ink, frame.prefs.labelSp, FontWeight.Bold),
         )
+        if (empty) {
+            EmptyTrack(theme, GlanceModifier.defaultWeight().height(if (roomy) 8.dp else 6.dp))
+            Spacer(GlanceModifier.width(sized(34)))
+            if (wide && showReset) Spacer(GlanceModifier.width(sized(70)))
+            return@Row
+        }
         if (cell.state == CellState.MISSING) {
             Text(
                 context.getString(R.string.aiq_missing), maxLines = 1,
@@ -524,10 +549,16 @@ private fun MiniRow(frame: TQuotaFrame, column: QuotaColumn, showRefresh: Boolea
                 modifier = GlanceModifier.defaultWeight(), style = text(theme.muted, 11),
             )
         } else if (account.noData != null) {
-            Text(
-                noDataLabel(context, account.noData!!), maxLines = 1,
-                modifier = GlanceModifier.defaultWeight(), style = text(theme.muted, 12, FontWeight.Bold),
-            )
+            Text(noDataLabel(context, account.noData!!), maxLines = 1, style = text(theme.muted, 11, FontWeight.Bold))
+            Spacer(GlanceModifier.width(6.dp))
+            listOf(account.main.short, account.main.long).forEach { cell ->
+                Row(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(context.getString(kindLabel(cell.kind)), maxLines = 1, style = text(theme.muted, 9, FontWeight.Bold))
+                    Spacer(GlanceModifier.width(3.dp))
+                    EmptyTrack(theme, GlanceModifier.defaultWeight().height(5.dp))
+                    Spacer(GlanceModifier.width(4.dp))
+                }
+            }
         } else {
             listOf(account.main.short, account.main.long).forEach { cell ->
                 val value = shownPercent(cell, frame.mode)?.let { "$it%" } ?: "–"
@@ -590,9 +621,16 @@ internal fun clockTime(at: Long, nowMs: Long, use24h: Boolean = true): String {
     val now = Calendar.getInstance().apply { timeInMillis = nowMs }
     val sameDay = then.get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
         then.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)
-    val clock = if (use24h) "HH:mm" else "h:mma"
-    val text = SimpleDateFormat(if (sameDay) clock else "M/d $clock", Locale.US).format(Date(at))
-    return if (use24h) text else text.lowercase(Locale.US)
+    // On a Chinese phone the 12-hour form reads like the app's own: 下午2:50, not 2:50pm.
+    val chinese12 = !use24h && Locale.getDefault().language == "zh"
+    val clock = when {
+        use24h -> "HH:mm"
+        chinese12 -> "ah:mm"
+        else -> "h:mma"
+    }
+    val locale = if (chinese12) Locale.getDefault() else Locale.US
+    val text = SimpleDateFormat(if (sameDay) clock else "M/d $clock", locale).format(Date(at))
+    return if (use24h || chinese12) text else text.lowercase(Locale.US)
 }
 
 private fun text(color: Color, size: Int, weight: FontWeight = FontWeight.Normal, align: TextAlign? = null) =

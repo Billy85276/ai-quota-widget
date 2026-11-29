@@ -72,13 +72,13 @@
     <string name="settings_appearance_preview_account">Claude Pro</string>
     <string name="settings_appearance_preview_values">%1$s · %2$s · %3$s</string>
     <string name="settings_appearance_theme">主題</string>
-    <string name="settings_appearance_theme_subtitle">App 的配色。小工具維持各自的面板樣式。</string>
+    <string name="settings_appearance_theme_subtitle">應用程式的配色。小工具維持各自的面板樣式。</string>
     <string name="settings_appearance_warm_dark">暖深色</string>
     <string name="settings_appearance_pure_black">純黑</string>
     <string name="settings_appearance_cool_graphite">冷石墨</string>
     <string name="settings_appearance_light_paper">淺色紙感</string>
     <string name="settings_text_font">文字字型</string>
-    <string name="settings_text_font_subtitle">用於 App 內所有文字。</string>
+    <string name="settings_text_font_subtitle">用於應用程式內所有文字。</string>
     <string name="settings_figure_font">數字字型</string>
     <string name="settings_figure_font_subtitle">用於百分比、時間和金額。</string>
     <string name="settings_font_licences">字型授權</string>
@@ -91,7 +91,7 @@
     <string name="settings_show_tier_subtitle">在清單的服務商名稱旁顯示 Plus、Pro、Max</string>
     <string name="settings_section_display">顯示</string>
     <string name="settings_percent_display_title">百分比顯示方式</string>
-    <string name="settings_percent_display_subtitle">顯示剩餘量或已用量。套用於整個 App 和所有小工具。</string>
+    <string name="settings_percent_display_subtitle">顯示剩餘量或已用量。套用於整個應用程式和所有小工具。</string>
     <string name="settings_preview">預覽</string>
     <string name="settings_display_preview_sample">%1$s · %2$s</string>
     <string name="settings_overview_layout_title">版面配置</string>
@@ -137,7 +137,7 @@
     <string name="settings_diag_ago">%1$s前</string>
     <string name="settings_diag_note">診斷資訊刻意不包含權杖、帳號識別碼和服務商的原始回應。</string>
     <string name="settings_background_title">背景重新整理</string>
-    <string name="settings_background_body">小工具顯示的是上次背景重新整理取得的資料。執行頻率由 Android 決定，以下是此 App 目前的相關設定。</string>
+    <string name="settings_background_body">小工具顯示的是上次背景重新整理取得的資料。執行頻率由 Android 決定，以下是此應用程式目前的相關設定。</string>
     <string name="settings_background_use">背景使用</string>
     <string name="settings_background_restricted">受限制</string>
     <string name="settings_background_allowed">已允許</string>
@@ -155,7 +155,7 @@
     <string name="settings_open_battery_settings">開啟電池設定</string>
 
     <!-- Icon pickers -->
-    <string name="settings_section_app_icon">App 圖示</string>
+    <string name="settings_section_app_icon">應用程式圖示</string>
     <string name="app_icon_default">預設</string>
     <string name="app_icon_gauge_coin">儀表硬幣</string>
     <string name="app_icon_gauge">儀表</string>
@@ -290,7 +290,7 @@
     <string name="add_region_body">金鑰與登入僅適用於核發它的服務。請選擇你帳號所在的服務。</string>
     <string name="add_starting">正在連線至 %1$s…</string>
     <string name="add_enter_code">輸入此代碼</string>
-    <string name="add_code_body">瀏覽器即將開啟 %1$s。請在該頁面貼上代碼，此 App 不會看到你的密碼。</string>
+    <string name="add_code_body">瀏覽器即將開啟 %1$s。請在該頁面貼上代碼，此應用程式不會看到你的密碼。</string>
     <string name="add_code_copied">已複製到剪貼簿</string>
     <string name="add_code_tap_to_copy">點一下代碼即可複製</string>
     <string name="add_copy_code">複製代碼</string>
@@ -402,7 +402,7 @@
     <string name="widget_status_limited">受限</string>
     <string name="widget_no_matching_accounts_edit">沒有符合的帳號。請編輯此小工具選擇帳號。</string>
     <string name="widget_no_matching_accounts">沒有符合的帳號</string>
-    <string name="widget_no_provider_account">尚未連結 %1$s 帳號。請在 App 中新增。</string>
+    <string name="widget_no_provider_account">尚未連結 %1$s 帳號。請在應用程式中新增。</string>
     <string name="widget_reconnect_account">重新連結帳號</string>
     <string name="widget_update_failed_last_known">更新失敗 · 顯示上次資料</string>
     <string name="widget_data_out_of_date">資料已過舊</string>
@@ -417,7 +417,7 @@
     <string name="widget_ring_desc_limited">受限：%1$s</string>
 
     <!-- Credits widget. -->
-    <string name="widget_credits_empty">沒有預付餘額。請在 App 中新增。</string>
+    <string name="widget_credits_empty">沒有預付餘額。請在應用程式中新增。</string>
     <string name="widget_credits_more">+%1$d 筆</string>
     <string name="widget_credits_refresh_failed">重新整理失敗</string>
     <string name="widget_credits_unreadable">無法讀取</string>
@@ -512,7 +512,7 @@
     <string name="credit_balance_prepaid">預付餘額</string>
     <string name="credit_balance_purchased">已購買</string>
     <string name="credit_error_rejected">金鑰遭拒（HTTP %1$d）。請確認金鑰類型是否正確。</string>
-    <string name="credit_error_malformed">服務商回應的格式此 App 無法解讀（%1$s）。</string>
+    <string name="credit_error_malformed">服務商回應的格式此應用程式無法解讀（%1$s）。</string>
     <string name="credit_error_unavailable">無法讀取餘額（%1$s）。</string>
     <string name="credit_error_xai_no_prepaid">此團隊沒有 xAI 預付餘額（HTTP 404）。請確認團隊 ID，以及該團隊是否採預付制。</string>
     <string name="credit_error_team_required">此 xAI 金鑰未綁定單一團隊。請輸入 console.x.ai 上的團隊 ID。</string>

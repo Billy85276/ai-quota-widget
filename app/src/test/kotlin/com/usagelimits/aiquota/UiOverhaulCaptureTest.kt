@@ -12,8 +12,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -215,6 +218,8 @@ open class UiOverhaulCaptureTest {
 
         go("capture-detail-nodata")
         compose.onNodeWithText("讀取失敗").assertIsDisplayed()
+        // The empty bars carry no figure: nothing on this screen reads as a percentage.
+        compose.onAllNodes(hasText("%", substring = true)).assertCountEquals(0)
         save("account-detail-nodata")
     }
 }

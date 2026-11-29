@@ -15,6 +15,19 @@ class ClockTimeTest {
         assertEquals("11/30 20:00", clockTime(at(11, 30, 20, 0), now))
     }
 
+    @Test fun `12-hour clock in Chinese reads like the app`() {
+        val saved = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.TAIWAN)
+            assertEquals("下午2:50", clockTime(at(11, 29, 14, 50), now, use24h = false))
+            assertEquals("上午12:05", clockTime(at(11, 29, 0, 5), now, use24h = false))
+            // 24-hour is the same everywhere.
+            assertEquals("14:50", clockTime(at(11, 29, 14, 50), now))
+        } finally {
+            java.util.Locale.setDefault(saved)
+        }
+    }
+
     @Test fun `12-hour clock uses am and pm`() {
         assertEquals("2:50pm", clockTime(at(11, 29, 14, 50), now, use24h = false))
         assertEquals("11/30 8:00pm", clockTime(at(11, 30, 20, 0), now, use24h = false))
