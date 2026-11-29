@@ -10,6 +10,10 @@ on:
         description: 'Also run the whole upstream test suite (slow, informational)'
         type: boolean
         default: false
+      readme_assets:
+        description: 'Render the README pictures (fake accounts) and upload them as an artifact'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -95,3 +99,32 @@ jobs:
         env:
           ANDROID_KEYSTORE_PATH: ''
         run: ./gradlew --no-daemon testDebugUnitTest
+
+  readme-assets:
+    # Only on request. Pictures from invented accounts; nothing is signed or published.
+    if: ${{ inputs.readme_assets }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Render README pictures
+        env:
+          ANDROID_KEYSTORE_PATH: ''
+          README_ASSETS_DIR: ${{ github.workspace }}/readme-src
+        run: ./gradlew --no-daemon testDebugUnitTest --tests 'com.usagelimits.aiquota.ReadmeWidgetAssetsTest' --tests 'com.usagelimits.aiquota.ReadmeAppAssetsTest'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: readme-src
+          path: |
+            readme-src
+            app/build/test-results/testDebugUnitTest
+          if-no-files-found: ignore
+          retention-days: 14
