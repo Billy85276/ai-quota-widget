@@ -45,23 +45,39 @@ test("不同狀況畫出不同顏色，高度跟著用量", () => {
   assert.equal(pixel(rgba, size, 13, 3)[3], 255);
 });
 
-test("沒有數據的那一家：不畫長條、沒有任何百分比；其他家照畫", () => {
+test("沒有數據的那一家：長條照畫但是空的（只有淡淡的底，沒有顏色填充）；其他家照畫", () => {
   const size = 16;
   const rgba = pixels(size, [50, null, 70]);
-  // 中間那一根完全透明（x 約 6–10 整欄）
-  for (let y = 0; y < size; y++) for (let x = 6; x <= 9; x++) assert.equal(pixel(rgba, size, x, y)[3], 0, `(${x},${y}) 應該透明`);
+  const empty = pixel(rgba, size, 8, 14); // 中間那根底部
+  assert.ok(empty[3] > 100 && empty[3] < 160, `空長條應為半透明底 ${empty}`);
+  assert.ok(Math.abs(empty[0] - 148) < 12 && Math.abs(empty[1] - 163) < 12, `空長條應是灰色底 ${empty}`);
   assert.ok(pixel(rgba, size, 3, 14)[3] === 255 && pixel(rgba, size, 13, 14)[3] === 255);
-  // 全部沒數據：整張透明（主程式會改用固定的程式圖示）
-  assert.ok(pixels(size, [null, undefined, null]).every((v) => v === 0));
+  // 三家都沒數據：三根空長條，不是一片空白
+  const all = pixels(size, [null, undefined, null]);
+  assert.ok(all.some((v, i) => i % 4 === 3 && v > 0), "三根空長條應該看得到");
+  assert.ok(pixel(all, size, 3, 14)[3] < 200, "空長條不該有實心填色");
 });
 
-test("只顯示最吃緊的一家：上面大圖、下面橫條；沒數據時什麼都不畫", () => {
-  const size = 32;
+test("只顯示最吃緊的一家：左上大圖、右邊兩位數字、下面粗橫條", () => {
+  const size = 16;
   const rgba = pixels(size, [10, 97, 40], { mode: "focus" });
-  assert.ok(pixel(rgba, size, 16, 8)[3] > 200, "中間偏上應有 Codex 小圖");
-  const bar = pixel(rgba, size, 4, 28); // 橫條最左端：97% → 紅
-  assert.ok(bar[0] > 200 && bar[1] < 100, `橫條應為紅色 ${bar}`);
-  assert.ok(pixels(size, [null, null, null], { mode: "focus" }).every((v) => v === 0));
+  assert.ok(pixel(rgba, size, 3, 3)[3] > 200, "左上應有 Codex 小圖");
+  // 數字「97」：9 的左上角那格（x=9,y=2）與 7 的右上角（x=15,y=2）要亮
+  assert.ok(pixel(rgba, size, 9, 2)[3] === 255 && pixel(rgba, size, 15, 2)[3] === 255, "數字要畫出來");
+  assert.ok(pixel(rgba, size, 10, 3)[3] === 0, "9 的中空處要是透明");
+  const bar = pixel(rgba, size, 4, 13); // 橫條：97% → 紅，厚 7 格
+  assert.ok(bar[0] > 200 && bar[1] < 100 && bar[3] === 255, `橫條應為紅色 ${bar}`);
+  assert.ok(pixel(rgba, size, 8, 9)[3] === 255 && pixel(rgba, size, 8, 15)[3] === 255, "橫條至少 7 格厚");
+  // 沒有任何數據：淡淡的小圖＋「--」＋空橫條
+  const none = pixels(size, [null, null, null], { mode: "focus" });
+  assert.ok(pixel(none, size, 11, 4)[3] > 0, "應畫出 -- 的橫線");
+  assert.ok(pixel(none, size, 8, 12)[3] > 100 && pixel(none, size, 8, 12)[3] < 200, "空橫條只有半透明底");
+});
+
+test("數字在淺色工作列改用深色，才看得到", () => {
+  const dark = pixel(pixels(16, [45, 10, null], { mode: "focus" }), 16, 9, 2);
+  const light = pixel(pixels(16, [45, 10, null], { mode: "focus", lightTaskbar: true }), 16, 9, 2);
+  assert.ok(dark[0] > 200 && light[0] < 80, `深色工作列 ${dark}、淺色工作列 ${light}`);
 });
 
 test("沒有數據時小圖變淡（保留位置），有數據時是原本亮度", () => {

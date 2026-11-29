@@ -38,21 +38,45 @@
 <section class="downloads full-only" id="downloads">
   <h2>拿到之後怎麼用？選一種</h2>
   <div class="choice">
-    <h3>手機（Android）<span class="tag">最方便</span></h3>
-    <p>桌面小工具加 App，三家都能看。登入跟平常「用帳號登入」一樣：按新增帳號，在瀏覽器按授權，就自動回到 App，<b>不用複製任何代碼或金鑰</b>。有新版會自動通知並更新。</p>
+    <h3>📱 手機（Android）<span class="tag">最方便</span></h3>
+    <p class="lead">桌面小工具＋App，三家都能看</p>
+    <ul class="points">
+      <li>登入像「用帳號登入」：在瀏覽器按授權，<b>自動回到 App</b></li>
+      <li><b>不用複製</b>任何代碼或金鑰</li>
+      <li>有新版會自動通知、自動更新</li>
+    </ul>
     <a class="btn" href="ai-quota.apk" data-remote>下載 Android 安裝檔</a>
   </div>
   <div class="choice">
-    <h3>Windows 電腦</h3>
-    <p>下載一個 .exe，點兩下就會安裝並啟動，不需要管理員權限，之後常駐在右下角系統匣。它直接沿用電腦上官方指令工具（Claude Code、Codex CLI、Antigravity CLI）的登入，所以要先裝好並登入過想看的那幾家。</p>
+    <h3>💻 Windows 電腦</h3>
+    <p class="lead">常駐右下角系統匣，圖示顏色直接看出誰快用完</p>
+    <ul class="points">
+      <li>下載一個 .exe，<b>點兩下</b>就安裝並啟動，不需要管理員權限</li>
+      <li>Claude、Codex 沿用電腦上官方指令工具的登入，要先裝好並登入過</li>
+      <li class="warn">第一次開啟若出現 SmartScreen：按「其他資訊」→「仍要執行」</li>
+    </ul>
     <a class="btn" href="desktop/AI-Quota-Setup.exe" data-remote>下載 Windows 安裝檔（.exe）</a>
   </div>
   <div class="choice">
-    <h3>網頁（就是這一頁）</h3>
-    <p>任何瀏覽器都能用，不用安裝。可以看 Claude 和 Codex；Antigravity 需要同一台電腦開著桌面版。登入比手機版麻煩一點：Claude 要貼一串代碼，Codex 要輸入裝置代碼。<b>網頁版的登入資料只存在這個瀏覽器，和手機版、桌面版完全分開，不會互通。</b></p>
+    <h3>🌐 網頁（就是這一頁）</h3>
+    <p class="lead">任何瀏覽器都能用，<b>免安裝</b></p>
+    <ul class="points">
+      <li>可看 Claude 和 Codex；Antigravity 需要同一台電腦開著桌面版</li>
+      <li>登入：Claude 貼一串代碼，Codex 輸入裝置代碼</li>
+      <li class="warn">登入資料<b>只存在這個瀏覽器</b>，和手機、桌面版<b>不互通</b></li>
+    </ul>
   </div>
   <a class="btn guide" href="guide.html" data-remote>完整使用教學：安裝、登入、更新、疑難排解</a>
-  <p class="fine">非官方工具。Android 與 Windows 版直接連各服務，沒有作者的伺服器，也沒有資料庫；網頁版查詢時會經過本站的轉送程式送到各服務，程式碼不儲存任何內容，但你的權杖會經過這台站台。各服務條款不一定允許第三方讀取額度，使用風險請自行評估。授權 AGPL-3.0-or-later；Android 版改自 ZepiGit 的 Usage Limits（MIT）。</p>
+  <details class="fine">
+    <summary>資料與風險說明</summary>
+    <ul>
+      <li>非官方工具。</li>
+      <li>Android 與 Windows 版直接連各服務，<b>沒有作者的伺服器，也沒有資料庫</b>。</li>
+      <li>網頁版查詢時會經過本站的轉送程式（不儲存任何內容），你的權杖會經過這台站台。</li>
+      <li>各服務條款不一定允許第三方讀取額度，使用風險請自行評估。</li>
+      <li>授權 AGPL-3.0-or-later；Android 版改自 ZepiGit 的 Usage Limits（MIT）。</li>
+    </ul>
+  </details>
 </section>
 </div>
 </div>

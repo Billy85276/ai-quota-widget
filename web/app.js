@@ -56,16 +56,17 @@ const planBadge = (a) => (a.plan ? `<span class="plan">${esc(a.plan)}</span>` : 
 
 function bar(label, c, row, wide) {
   const klass = `bar${wide ? " wide" : ""}`;
-  if (c.used === null && !isDue(c, row)) return `<div class="${klass}"><span>${label}</span><span class="miss">${row.fetchedAt ? "官方未回報" : "–"}</span></div>`;
+  // 沒有數據：長條照畫，只是空的（沒有填色、沒有百分比），表示「還沒連線」；原因寫在卡片上的狀態文字。
+  if (c.used === null && !isDue(c, row)) return `<div class="${klass} none"><span>${label}</span><span class="track"></span><span class="pct"></span>${wide ? "<span class=\"rs\"></span>" : ""}</div>`;
   const due = isDue(c, row);
   let shown = prefs.mode === "已用" ? c.used : 100 - c.used;
   shown = shown > 0 && shown < 1 ? 1 : shown > 99 && shown < 100 ? 99 : Math.round(shown);
   const reset = due ? "待更新" : c.resetAt > Date.now() ? clock(c.resetAt) : "";
   return `<div class="${klass}"><span>${label}</span><span class="track"><span class="fill" style="width:${due ? 0 : shown}%;background:${color(c.used)}"></span></span><span class="pct">${due ? "–" : shown + "%"}</span>${wide ? `<span class="rs">${reset}</span>` : ""}</div>`;
 }
-// 兩個數字都沒有就完全不畫進度列、不顯示百分比；原因由卡片上的錯誤文字說明。
+// 兩個數字都沒有：畫兩條空長條；若讀取成功但官方沒給數字、也沒有錯誤，補一句說明。
 const empty = (pool, row) => pool.short.used === null && pool.long.used === null && !isDue(pool.short, row) && !isDue(pool.long, row);
-const bars = (pool, row, wide) => (empty(pool, row) ? (row.fetchedAt && !row.error ? `<div class="err">官方沒有回報用量</div>` : "") : bar("5h", pool.short, row, wide) + bar(pool.longKind === "month" ? "月" : "週", pool.long, row, wide));
+const bars = (pool, row, wide) => bar("5h", pool.short, row, wide) + bar(pool.longKind === "month" ? "月" : "週", pool.long, row, wide) + (empty(pool, row) ? (row.error ? "" : `<div class="err">${row.fetchedAt ? "官方沒有回報用量" : "尚未連線"}</div>`) : "");
 
 function rowsFor(vendor) {
   const list = accounts.filter((a) => a.vendor === vendor).map((a) => quota.accounts.find((q) => q.id === a.id) || { ...a, short: { used: null }, long: { used: null }, pools: [] });
@@ -77,7 +78,8 @@ function card(vendor, wide) {
   const head = (a, extra = "") => `<div class="who">${getVendorIconSVG(meta.icon, 21)}<div class="id"><div class="title">${meta.label}${a ? planBadge(a) : ""}</div>${a?.email ? `<div class="mail" title="${esc(a.email)}">${esc(a.email)}</div>` : ""}</div>${extra}</div>`;
   if (!main) {
     const viaDesktop = vendor === "antigravity" && backend.kind === "web";
-    return `<div class="card">${head(null)}<div class="err">${viaDesktop ? "需要同一台電腦開著桌面版" : "尚未登入"}</div><button class="login" data-add="${vendor}">${viaDesktop ? "連接桌面版" : "登入"}</button></div>`;
+    const emptyBars = bar("5h", { used: null }, {}, wide) + bar("週", { used: null }, {}, wide);
+    return `<div class="card">${head(null)}${emptyBars}<div class="err">${viaDesktop ? "需要同一台電腦開著桌面版" : "尚未登入"}</div><button class="login" data-add="${vendor}">${viaDesktop ? "連接桌面版" : "登入"}</button></div>`;
   }
   const extras = list.slice(1).map((a) => ({ label: a.email || meta.label, plan: planBadge(a), row: a, pool: a, id: a.id })).concat((main.pools || []).map((p) => ({ label: zhPool(p.label), plan: "", row: main, pool: p })));
   const open = prefs.open[vendor];

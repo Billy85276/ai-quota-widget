@@ -29,11 +29,19 @@ function loadTraySettings() {
     if (SIZES.includes(saved.logoSize)) traySettings.logoSize = saved.logoSize;
   } catch {}
 }
+// 工作列是淺色還是深色（決定數字用什麼顏色）：讀 Windows 的個人化設定。
+function taskbarIsLight() {
+  try {
+    const out = require("child_process").execFileSync("reg", ["query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "/v", "SystemUsesLightTheme"], { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+    return /0x1\s*$/m.test(out);
+  } catch { return false; }
+}
 function trayImage(usedList) {
-  // 選了「只顯示應用圖示」，或三家都沒有數據時：用固定的程式圖示，不要讓匣圖示變成空白。
-  if (traySettings.mode === "app" || !usedList.some(trayIcon.isKnown)) return nativeImage.createFromPath(asset("icon.ico"));
-  const image = nativeImage.createFromBuffer(trayIcon.png(16, usedList, traySettings), { scaleFactor: 1 });
-  for (const scale of [1.25, 1.5, 2]) image.addRepresentation({ scaleFactor: scale, buffer: trayIcon.png(Math.round(16 * scale), usedList, traySettings) });
+  // 選了「只顯示應用圖示」：固定的程式圖示。沒有數據時不改用別的圖，而是畫成空的長條，表示還沒連線。
+  if (traySettings.mode === "app") return nativeImage.createFromPath(asset("icon.ico"));
+  const options = { ...traySettings, lightTaskbar: taskbarIsLight() };
+  const image = nativeImage.createFromBuffer(trayIcon.png(16, usedList, options), { scaleFactor: 1 });
+  for (const scale of [1.25, 1.5, 1.75, 2]) image.addRepresentation({ scaleFactor: scale, buffer: trayIcon.png(Math.round(16 * scale), usedList, options) });
   return image;
 }
 ipcMain.handle("aiq:getTray", () => traySettings);

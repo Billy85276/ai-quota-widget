@@ -24,8 +24,17 @@ const TOP = 1, BOTTOM = 15, RADIUS = 1;
 const VENDORS = ["claude", "codex", "antigravity"];
 const LOGO_SIZES = { small: 4, medium: 5, large: 16 / 3 }; // 小圖邊長（16 格座標）；large＝剛好占滿三分之一寬
 // mode：bars＝三根長條（可加小圖）；focus＝只畫最吃緊的那一家（大圖＋一條橫條）；app＝固定的程式圖示（由主程式處理）
-const DEFAULTS = { mode: "bars", logoPosition: "off", logoSize: "medium" }; // logoPosition：off／top／bottom
-const MISSING_ALPHA = 0.3; // 沒有數據的那一家，小圖淡淡地放著；不畫長條、不顯示百分比
+const DEFAULTS = { mode: "bars", logoPosition: "off", logoSize: "medium", lightTaskbar: false }; // logoPosition：off／top／bottom
+const MISSING_ALPHA = 0.3; // 沒有數據的那一家：小圖淡淡地放著、長條畫成空的
+
+
+// 3×5 點陣數字；每個字串是 5 列、每列 3 格（# 有色、. 空）
+const DIGITS = {
+  0: ["###", "#.#", "#.#", "#.#", "###"], 1: [".#.", "##.", ".#.", ".#.", "###"], 2: ["###", "..#", "###", "#..", "###"],
+  3: ["###", "..#", ".##", "..#", "###"], 4: ["#.#", "#.#", "###", "..#", "..#"], 5: ["###", "#..", "###", "..#", "###"],
+  6: ["###", "#..", "###", "#.#", "###"], 7: ["###", "..#", ".#.", ".#.", ".#."], 8: ["###", "#.#", "###", "#.#", "###"],
+  9: ["###", "#.#", "###", "..#", "###"], "-": ["...", "...", "###", "...", "..."],
+};
 
 const isKnown = (used) => typeof used === "number" && !Number.isNaN(used);
 
@@ -58,7 +67,7 @@ function sampleLogo(data, size, u, v) {
 
 /** 把要畫的東西排成清單（先出現的先贏）：每一項 hit(x, y) 回傳 [r,g,b,a(0–1)] 或 null。 */
 function layout(usedList, options) {
-  const { mode, logoPosition, logoSize } = { ...DEFAULTS, ...options };
+  const { mode, logoPosition, logoSize, lightTaskbar } = { ...DEFAULTS, ...options };
   const logos = require("./logos");
   const logoItem = (vendorIndex, x0, y0, w, h, dim) => ({
     hit: (x, y) => {
@@ -74,17 +83,29 @@ function layout(usedList, options) {
   const items = [];
 
   if (mode === "focus") {
-    // 只畫最吃緊的那一家：上面一張大圖，下面一條橫條（寬度＝已用比例、顏色＝狀況）
+    // 只畫最吃緊的那一家：左上大圖、右邊兩位數字（已用 %）、下面一條粗橫條（寬度＝已用比例、顏色＝狀況）。
+    // 全部以 16×16 的整數格設計，100% 縮放（16 像素）下每個點都落在像素格上，才看得清楚。
     let best = -1;
     usedList.forEach((used, i) => { if (isKnown(used) && (best < 0 || used > usedList[best])) best = i; });
-    if (best >= 0) {
-      const used = Math.min(100, Math.max(0, usedList[best]));
-      items.push(logoItem(best, 3, 0.5, 10, 10, false));
-      const x0 = 1, x1 = 15, y0 = 12, y1 = 15;
-      const fillRight = x0 + Math.max(2, (used / 100) * (x1 - x0));
-      items.push({ hit: (x, y) => (x <= fillRight && insideRoundedRect(x, y, x0, y0, x1, y1, 1) ? [...COLORS[level(used)], 1] : null) });
-      items.push({ hit: (x, y) => (insideRoundedRect(x, y, x0, y0, x1, y1, 1) ? [...TRACK, 0.5] : null) });
+    const known = best >= 0;
+    const used = known ? Math.min(100, Math.max(0, usedList[best])) : 0;
+    const ink = lightTaskbar ? [31, 41, 55] : [248, 250, 252];
+    items.push(logoItem(known ? best : 0, 0, 0, 8, 8, !known));
+    const text = known ? String(Math.min(99, Math.round(used))) : "--";
+    const digits = text.split("");
+    const width = digits.length * 3 + (digits.length - 1); // 兩位數＝7 格；一位數靠右對齊
+    let x = 16 - width;
+    for (const digit of digits) {
+      const left = x; // 迴圈裡的 x 會一直變，先固定這一位數字的左邊位置
+      DIGITS[digit].forEach((row, dy) => [...row].forEach((cell, dx) => {
+        if (cell === "#") items.push({ hit: (px, py) => (px >= left + dx && px < left + dx + 1 && py >= 2 + dy && py < 3 + dy ? [...ink, known ? 1 : 0.55] : null) });
+      }));
+      x += 4;
     }
+    const x0 = 0, x1 = 16, y0 = 9, y1 = 16;
+    const fillRight = known ? x0 + Math.max(2, (used / 100) * (x1 - x0)) : x0;
+    if (known) items.push({ hit: (px, py) => (px < fillRight && insideRoundedRect(px, py, x0, y0, x1, y1, 1.2) ? [...COLORS[level(used)], 1] : null) });
+    items.push({ hit: (px, py) => (insideRoundedRect(px, py, x0, y0, x1, y1, 1.2) ? [...TRACK, known ? 0.5 : 0.6] : null) });
     return items;
   }
 
@@ -97,9 +118,9 @@ function layout(usedList, options) {
     const used = usedList[i];
     const cx = (16 / 6) * (2 * i + 1);
     if (withLogos) items.push(logoItem(i, cx - L / 2, logoTop, L, L, !isKnown(used)));
-    if (!isKnown(used)) return; // 沒有數據：不畫長條
-    const height = Math.max(2, Math.round((Math.min(100, Math.max(0, used)) / 100) * (barBottom - barTop)));
-    items.push(...barItems(x0, x1, barTop, barBottom, barBottom - height, COLORS[level(used)]));
+    // 沒有數據：長條照樣畫，只是空的（只有淡淡的底），表示「還沒連線」，而不是留一片空白
+    const height = isKnown(used) ? Math.max(2, Math.round((Math.min(100, Math.max(0, used)) / 100) * (barBottom - barTop))) : 0;
+    items.push(...barItems(x0, x1, barTop, barBottom, barBottom - height, isKnown(used) ? COLORS[level(used)] : TRACK));
   });
   return items;
 }
