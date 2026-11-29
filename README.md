@@ -6,7 +6,8 @@ Android 桌面小工具、Windows 系統匣、網頁三種用法；沒有自己�
 > English: a multi-account quota monitor for Claude, Codex and Antigravity (5-hour and weekly limits) as an Android home-screen widget, a Windows tray app and a web page. The Android app and the Windows app talk straight to the services; only the optional web version goes through two stateless relay functions. Licensed AGPL-3.0-or-later; based on [Usage-Limit-Viewer-Mobile](https://github.com/ZepiGit/Usage-Limit-Viewer-Mobile) (MIT).
 
 - 下載與網頁版：<https://ai-quota-widget-livid.vercel.app/>
-- 使用教學：見 [docs/user-guide.md](docs/user-guide.md)
+- 使用教學（含安裝、登入、更新、疑難排解）：<https://ai-quota-widget-livid.vercel.app/guide.html>，文字版在 [docs/user-guide.md](docs/user-guide.md)
+- 先看示範（不用登入）：<https://ai-quota-widget-livid.vercel.app/?demo=1>
 - 授權：[AGPL-3.0-or-later](LICENSE)（改自 MIT 專案，見 [NOTICE.md](NOTICE.md)）
 
 ![桌面小工具各種大小與主題](docs/images/aiq/widget-sizes.png)
