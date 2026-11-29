@@ -25,6 +25,7 @@ if (new URLSearchParams(location.search).get("view") === "popup") root.classList
 if (desktop) root.classList.add("desktop");
 if (backend.kind === "local") document.querySelectorAll("[data-remote]").forEach((a) => { a.href = "https://ai-quota-widget-livid.vercel.app/" + a.getAttribute("href"); a.target = "_blank"; });
 for (const [id, path] of Object.entries(ICONS)) el(id).innerHTML = `<svg viewBox="0 0 24 24">${path}</svg>`;
+if (backend.kind === "demo") el("demoBar").hidden = false;
 
 const clock = (at) => {
   const d = new Date(at), now = new Date(), pad = (n) => String(n).padStart(2, "0");
@@ -132,7 +133,12 @@ function dialog(html) {
   return box;
 }
 
+function demoNotice() {
+  dialog(`<h3>這是示範</h3><p>示範畫面的數字是假的，不能登入。要看自己的額度，回到首頁登入；或安裝手機版／桌面版。</p><div class="actions"><button data-close>繼續看示範</button><a class="btn primary" href="./">回首頁登入</a><a class="btn" href="guide.html">看教學</a></div>`);
+}
+
 async function add(vendor) {
+  if (backend.kind === "demo") return demoNotice();
   if (backend.kind === "local") {
     const reply = await backend.add(vendor);
     dialog(`<h3>新增 ${VENDORS[vendor].label} 帳號</h3><p>${esc(reply.message)}</p><div class="actions"><button data-close class="primary">知道了</button></div>`);
@@ -211,6 +217,7 @@ document.addEventListener("click", async (event) => {
   if (target.id === "connect") return connectDesktop();
   if (d.add) return add(d.add);
   if (d.remove) {
+    if (backend.kind === "demo") return demoNotice();
     if (!confirm("移除這個帳號？")) return;
     await backend.remove(d.remove);
     accounts = await backend.accounts();

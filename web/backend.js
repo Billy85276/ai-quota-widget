@@ -219,4 +219,25 @@ const webBackend = {
   },
 };
 
-const backend = IS_LOCAL ? localBackend : webBackend;
+// ---------- demo ----------
+// 網址加 ?demo=1：不用登入就能看畫面長怎樣。數字是假的，不讀也不寫任何登入資料。
+const DEMO = !IS_LOCAL && new URLSearchParams(location.search).has("demo");
+function demoRows() {
+  const now = Date.now(), hour = 3600e3;
+  const row = (id, vendor, name, plan, email, short, long, pools = []) => ({ id, vendor, name, plan, email, short: cell(short, now + 2.4 * hour), long: cell(long, now + 71 * hour), longKind: "week", pools, fetchedAt: now });
+  return [
+    row("demo-claude-1", "claude", "Claude", "Max", "d***@example.com", 42, 63),
+    row("demo-claude-2", "claude", "Claude", "Pro", "w***@example.com", 11, 28),
+    row("demo-codex-1", "codex", "Codex", "Plus", "d***@example.com", 18, 37),
+    row("demo-agy-1", "antigravity", "Antigravity", "", "d***@example.com", 9, 22,
+      [{ label: "Claude and GPT models", short: cell(31, now + 4 * hour), long: cell(55, now + 120 * hour), longKind: "week" }]),
+  ];
+}
+const demoBackend = {
+  kind: "demo",
+  accounts: async () => demoRows().map(({ id, vendor, name, plan, email }) => ({ id, vendor, name, plan, email })),
+  quota: async () => ({ accounts: demoRows(), updatedAt: Date.now() }),
+  remove: async () => {},
+};
+
+const backend = IS_LOCAL ? localBackend : DEMO ? demoBackend : webBackend;
