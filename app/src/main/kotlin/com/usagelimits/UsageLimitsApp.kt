@@ -109,6 +109,8 @@ class UsageLimitsApp : Application(), Configuration.Provider {
             }.onFailure { error ->
                 Log.w(TAG, "background sync could not be scheduled", error)
             }
+            runCatching { com.usagelimits.aiquota.update.UpdateCheckWorker.schedule(this@UsageLimitsApp) }
+                .onFailure { error -> Log.w(TAG, "update check could not be scheduled", error) }
         }
     }
 
