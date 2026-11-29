@@ -119,6 +119,8 @@ else {
     await service.quota(false);
     setInterval(() => service.quota(true), 5 * 60e3);
     checkUpdate(false);
+    // 長時間開著也會收到更新：每 6 小時再查一次（選「稍後」的話，結束程式時也會自動裝好）。
+    setInterval(() => checkUpdate(false), 6 * 3600e3);
     // 截圖模式（做教學用）：畫面讀完後存圖。
     if (process.env.AIQ_CAPTURE) {
       openPanel();
