@@ -61,8 +61,18 @@ import com.usagelimits.ui.components.TextAction
 import com.usagelimits.ui.components.UsageCard
 import com.usagelimits.ui.text.apiKeyHintRes
 import com.usagelimits.ui.text.providerRegionLabelRes
+import com.usagelimits.ui.theme.LocalPolish
 import com.usagelimits.ui.theme.UsageColors
 import com.usagelimits.ui.theme.UsageType
+import com.usagelimits.ui.theme.entrance
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 /**
  * Add-account flow.
@@ -117,6 +127,7 @@ fun AddAccountScreen(
         ScreenTitle(stringResource(R.string.add_account_title))
 
         val visibleStep = if (motion.enabled) displayedState else state
+        if (LocalPolish.current) FlowSteps(visibleStep)
         key(visibleStep) {
             val step = visibleStep
             val acceptsInput = { step == activeState && (!motion.enabled || opacity.targetValue == 1f) }
@@ -143,7 +154,9 @@ fun AddAccountScreen(
                         UsageCard(contentPadding = PaddingValues(0.dp)) {
                             providers.forEachIndexed { index, provider ->
                                 if (index > 0) RuleDivider(Modifier.padding(horizontal = 16.dp))
-                                ProviderRow(provider) { if (acceptsInput()) onStart(provider) }
+                                ProviderRow(provider, Modifier.entrance("add-provider:${provider.id}", index)) {
+                                    if (acceptsInput()) onStart(provider)
+                                }
                             }
                         }
                     }
@@ -376,11 +389,65 @@ fun AddAccountScreen(
     }
 }
 
+/**
+ * Where you are in the flow: pick a service, sign in, done. The step you are on is filled, the
+ * earlier ones carry a tick, and a failed sign-in turns the current step red.
+ */
+@Composable
+private fun FlowSteps(state: AddAccountState) {
+    val current = when (state) {
+        is AddAccountState.PickProvider -> 0
+        is AddAccountState.Success -> 2
+        else -> 1
+    }
+    val failed = state is AddAccountState.Failed
+    val labels = listOf(R.string.ui_step_pick, R.string.ui_step_signin, R.string.ui_step_done)
+    val motion = UsageMotion.current
+    val description = stringResource(R.string.ui_step_desc, current + 1, labels.size, stringResource(labels[current]))
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = description },
+        verticalAlignment = Alignment.Top,
+    ) {
+        labels.forEachIndexed { index, res ->
+            val reached = index <= current
+            val fill by animateColorAsState(
+                targetValue = when {
+                    failed && index == current -> UsageColors.Negative
+                    reached -> UsageColors.Data
+                    else -> UsageColors.Rule
+                },
+                animationSpec = motion.stateChange(),
+                label = "step",
+            )
+            Column(
+                Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(Modifier.size(24.dp).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
+                    if (index < current) {
+                        Icon(Icons.Default.Check, contentDescription = null, tint = UsageColors.OnInk, modifier = Modifier.size(14.dp))
+                    } else {
+                        Text(
+                            (index + 1).toString(), style = MaterialTheme.typography.labelMedium,
+                            color = if (reached) UsageColors.OnInk else UsageColors.Muted,
+                        )
+                    }
+                }
+                Text(
+                    stringResource(res), style = MaterialTheme.typography.labelMedium,
+                    color = if (reached) UsageColors.Ink else UsageColors.Muted, textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
 /** A 56dp ledger row: logo, name, how you sign in, chevron. */
 @Composable
-private fun ProviderRow(provider: ProviderId, onClick: () -> Unit) {
+private fun ProviderRow(provider: ProviderId, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clickable(onClick = onClick)

@@ -23,6 +23,7 @@ import com.usagelimits.core.model.UsageSnapshot
 import com.usagelimits.core.model.UsageWindow
 import com.usagelimits.core.model.WindowCategory
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -175,6 +176,33 @@ class TQuotaRenderTest {
         listOf(120, 190, 250, 300, 360).forEach { height ->
             render("labels-large-$height", 360, height, frame(WidgetTheme.ARCTIC, labelSize = 2))
         }
+    }
+
+    /** A failed read, a signed-out account and one the service reports nothing for. */
+    private val nothingToMeasure = listOf(
+        AccountUsage(
+            account("c", ProviderId.CLAUDE, "claude", "Max"),
+            UsageSnapshot("c", now, SnapshotStatus.FAILED, listOf(window(WindowCategory.FIVE_HOUR, 7.0, 3)), errorMessage = "No network connection"),
+        ),
+        AccountUsage(
+            account("x1", ProviderId.CODEX, "main@example.com", "Plus"),
+            UsageSnapshot(
+                "x1", now, SnapshotStatus.FAILED, emptyList(), errorMessage = "Sign-in expired",
+                connectionStatus = com.usagelimits.core.model.ConnectionStatus.RECONNECT_REQUIRED,
+            ),
+        ),
+        AccountUsage(account("g", ProviderId.ANTIGRAVITY, "gemini", null), UsageSnapshot("g", now, SnapshotStatus.OK, emptyList())),
+    )
+
+    @Test fun `accounts with nothing to measure show a state and a reason, never figures`() {
+        listOf(112, 180, 270, 380).forEach { height ->
+            render("nodata-$height", 360, height, frame(WidgetTheme.AURORA, data = nothingToMeasure))
+        }
+        render("nodata-narrow", 260, 250, frame(WidgetTheme.ARCTIC, data = nothingToMeasure))
+        val board = QuotaBoardBuilder.build(nothingToMeasure, emptyMap(), now, 3_600_000)
+        assertEquals(NoData.FAILED, board.column(ProviderId.CLAUDE).primary!!.noData)
+        assertEquals(NoData.SIGNED_OUT, board.column(ProviderId.CODEX).primary!!.noData)
+        assertEquals(NoData.MISSING, board.column(ProviderId.ANTIGRAVITY).primary!!.noData)
     }
 
     @Test fun `nothing signed in yet`() = render("empty", 360, 270, frame(WidgetTheme.EMERALD, data = emptyList()))

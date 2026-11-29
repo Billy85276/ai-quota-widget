@@ -128,6 +128,31 @@ import com.usagelimits.ui.theme.UsageColors
 import com.usagelimits.ui.theme.UsageMotion
 import com.usagelimits.ui.theme.UsageType
 import com.usagelimits.ui.theme.itemMotion
+import com.usagelimits.ui.theme.LocalPolish
+import com.usagelimits.ui.theme.entrance
+import com.usagelimits.ui.theme.hairline
+import com.usagelimits.ui.theme.pressScale
+import com.usagelimits.ui.theme.softShadow
+import com.usagelimits.ui.components.NoDataBlock
+import com.usagelimits.ui.components.NoDataKind
+import com.usagelimits.ui.components.StatusChip
+import com.usagelimits.ui.components.noDataKind
+import com.usagelimits.ui.ProviderBadge
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import java.time.ZoneId
 import java.util.Locale
 
@@ -179,8 +204,13 @@ fun OverviewScreen(
     val lines = if (dials) emptyMap() else listWindowLines(projection.entries, state, nowMs, zone)
     val columns = if (dials) null else rememberGridColumns(lines.values)
 
+    val polish = LocalPolish.current
+    // The compact bar slides in once the big header has scrolled away.
+    val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 120 } }
+
     BoxWithConstraints(modifier.fillMaxSize().background(UsageColors.Ground)) {
         val dialColumns = dialColumnCount(maxWidth - 32.dp, LocalDensity.current.fontScale)
+        val body: @Composable () -> Unit = {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -189,6 +219,11 @@ fun OverviewScreen(
             item(key = "header") {
                 OverviewHeader(state, projection, nowMs, zone, showModeChip = hasAccounts,
                     onRefresh = onRefresh, onPercentDisplayChange = onPercentDisplayChange)
+            }
+            if (polish && hasAccounts) {
+                item(key = "freshness") {
+                    Box(Modifier.padding(top = 8.dp)) { UpdatedChip(state, nowMs) }
+                }
             }
 
             // Until the first emission `accounts` is empty only because nothing has arrived, so the
@@ -245,6 +280,70 @@ fun OverviewScreen(
                         style = MaterialTheme.typography.bodySmall, color = UsageColors.Faint)
                 }
             }
+        }
+        }
+        if (polish) {
+            OverviewPullToRefresh(state.isRefreshing, onRefresh, body)
+            OverviewTopOverlay(scrolled, state.isRefreshing, onRefresh, Modifier.align(Alignment.TopCenter))
+        } else {
+            body()
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OverviewPullToRefresh(refreshing: Boolean, onRefresh: () -> Unit, content: @Composable () -> Unit) {
+    PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+        content()
+    }
+}
+
+/** A pill under the header: reading now, or when the numbers were last read. */
+@Composable
+private fun UpdatedChip(state: UsageUiState, nowMs: Long) {
+    val texts = rememberCountdownTexts()
+    if (state.isRefreshing) {
+        StatusChip(stringResource(R.string.overview_refreshing), UsageColors.Data, busy = true)
+    } else {
+        StatusChip(Countdown.freshnessLabel(state.lastUpdated, nowMs, texts), UsageColors.Faint)
+    }
+}
+
+/**
+ * The compact top bar: the app's name and refresh, with a shadow, once the list has scrolled past
+ * the header; and a thin moving line along the top edge while a refresh runs.
+ */
+@Composable
+private fun OverviewTopOverlay(visible: Boolean, refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier) {
+    val motion = UsageMotion.current
+    val shown by animateFloatAsState(if (visible) 1f else 0f, motion.stateChange(), label = "miniBar")
+    Box(modifier.fillMaxWidth()) {
+        if (shown > 0f) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .graphicsLayer {
+                        alpha = shown
+                        translationY = -(1f - shown) * 12.dp.toPx()
+                    }
+                    .shadow((6f * shown).dp, clip = false)
+                    .background(UsageColors.Ground)
+                    .padding(start = 20.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                    color = UsageColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                RefreshAction(refreshing, onRefresh)
+            }
+        }
+        if (refreshing) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().height(2.dp),
+                color = UsageColors.Data,
+                trackColor = androidx.compose.ui.graphics.Color.Transparent,
+            )
         }
     }
 }
@@ -326,7 +425,11 @@ private fun LazyListScope.accountList(
         val shape = RoundedCornerShape(16.dp)
         val provider = entry.usage.account.provider
         val newProvider = first || entries[index - 1].usage.account.provider != provider
-        Column(itemMotion(listMotion).padding(top = if (first) BlockGap else 12.dp)) {
+        Column(
+            itemMotion(listMotion)
+                .entrance("overview-row:${entry.usage.account.localId}", index)
+                .padding(top = if (first) BlockGap else 12.dp),
+        ) {
             if (newProvider) {
                 Text(
                     text = provider.displayName,
@@ -542,13 +645,20 @@ private fun OverviewAccountRow(
     val severity = snapshot?.severityAt(nowMs, state.staleAfterMs) ?: Severity.STALE
     val windows = snapshot?.windows.orEmpty()
     val interaction = remember { MutableInteractionSource() }
+    val polish = LocalPolish.current
+    // With the richer finish an account with nothing to measure shows a state and a reason only.
+    val noData = if (polish) snapshot.noDataKind() else null
+    val pressFeedback = if (onClick == null) Modifier else Modifier.pressScale(interaction, 0.98f)
     Column(
         Modifier
             .fillMaxWidth()
+            .then(pressFeedback)
             // The whole row takes the press; its highlight is drawn inside the card's shape.
             .then(if (onClick == null) Modifier else Modifier.clickable(interaction, indication = null, onClick = onClick))
+            .softShadow(shape)
             .clip(shape)
             .background(UsageColors.Surface)
+            .hairline(shape)
             .then(if (onClick == null) Modifier else Modifier.indication(interaction, ripple()))
             .padding(start = if (compact) 8.dp else 16.dp, end = if (compact) 8.dp else 12.dp,
                 top = if (compact) 8.dp else 14.dp, bottom = if (compact) 8.dp else 14.dp),
@@ -570,7 +680,8 @@ private fun OverviewAccountRow(
                     color = UsageColors.Ink, maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.width(8.dp))
-                AccountMark(usage, expired, if (compact) 7.dp else 8.dp)
+                if (!polish) AccountMark(usage, expired, if (compact) 7.dp else 8.dp)
+                else if (noData == null) AccountChip(usage, expired)
             }
             if (onClick != null) {
                 Icon(AppIcons.ChevronRight, contentDescription = null, tint = UsageColors.Faint, modifier = Modifier.size(20.dp))
@@ -583,6 +694,12 @@ private fun OverviewAccountRow(
                     style = MaterialTheme.typography.bodySmall, color = UsageColors.Faint,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (noData != null) {
+                NoDataBlock(snapshot, noData)
+                if (noData == NoDataKind.FAILED && onRetry != null) {
+                    TextAction(stringResource(R.string.action_retry), onRetry, color = UsageColors.Muted)
+                }
+            } else {
             if (windows.isEmpty()) {
                 Text(snapshot?.errorMessage?.let { storedMessageText(it) } ?: stringResource(R.string.overview_no_usage_data),
                     style = MaterialTheme.typography.bodySmall, color = UsageColors.Muted)
@@ -616,8 +733,18 @@ private fun OverviewAccountRow(
             if (snapshot?.status == SnapshotStatus.FAILED && !expired && onRetry != null) {
                 TextAction(stringResource(R.string.action_retry), onRetry, color = UsageColors.Muted)
             }
+            }
         }
     }
+}
+
+/** The account's state as a pill beside its name; nothing for a healthy or unknown one. */
+@Composable
+private fun AccountChip(usage: AccountUsage, expired: Boolean) {
+    val mark = if (expired) Severity.ERROR else usage.snapshot?.quotaSeverity ?: Severity.UNKNOWN
+    if (mark == Severity.HEALTHY || mark == Severity.UNKNOWN) return
+    val label = if (expired) stringResource(R.string.status_reconnect) else stringResource(SeverityPalette.labelRes(mark))
+    StatusChip(label, SeverityPalette.accent(mark))
 }
 
 /**
@@ -676,7 +803,9 @@ private fun windowLines(entry: OverviewEntry, state: UsageUiState, nowMs: Long, 
     val spokenSide = stringResource(percentSpokenClauseRes(state.settings.percentDisplay))
     val staleWord = stringResource(SeverityPalette.labelRes(Severity.STALE))
     val conflictNote = stringResource(R.string.usage_conflicting_availability)
-    return snapshot.windows.map { window ->
+    val polish = LocalPolish.current
+    // A window with no figure is left out rather than drawn as a dash.
+    return snapshot.windows.filter { !polish || it.remainingPercent != null || it.exhausted }.map { window ->
         val validity = when {
             stale || expired -> ReadingValidity.STALE
             else -> window.readingValidity(stale = false, fetchedAt = snapshot.fetchedAt, nowMs = nowMs)
@@ -939,6 +1068,10 @@ private fun EmptyOverview(
     hasCredits: Boolean,
     showAddCredit: Boolean,
 ) {
+    if (LocalPolish.current) {
+        EmptyOverviewRich(onAddAccount, onAddCredit, modifier, hasCredits, showAddCredit)
+        return
+    }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // The 192dp transparent foreground in a 128dp slot: its safe-zone margin overlaps the edges.
         Box(Modifier.fillMaxWidth().height(128.dp), contentAlignment = Alignment.Center) {
@@ -967,6 +1100,99 @@ private fun EmptyOverview(
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
             Text(stringResource(R.string.overview_track_credit), style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** The empty state with the richer finish: the three services, what to do, and one clear action. */
+@Composable
+private fun EmptyOverviewRich(
+    onAddAccount: () -> Unit,
+    onAddCredit: () -> Unit,
+    modifier: Modifier,
+    hasCredits: Boolean,
+    showAddCredit: Boolean,
+) {
+    Column(
+        modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        EmptyHero()
+        Text(
+            stringResource(if (hasCredits) R.string.overview_no_usage_accounts_title else R.string.overview_empty_title),
+            Modifier.padding(top = 4.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, lineHeight = 26.sp),
+            color = UsageColors.Ink, textAlign = TextAlign.Center,
+        )
+        Text(
+            stringResource(R.string.overview_empty_body), style = MaterialTheme.typography.bodyMedium,
+            color = UsageColors.Muted, textAlign = TextAlign.Center,
+        )
+        EmptySteps()
+        com.usagelimits.ui.components.InkButton(stringResource(R.string.overview_add_account), onAddAccount, Modifier.fillMaxWidth())
+        if (showAddCredit) {
+            OutlineButton(stringResource(R.string.overview_track_credit), onAddCredit, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** The three services on a soft disc, each floating a little (still when animations are off). */
+@Composable
+private fun EmptyHero() {
+    val motion = UsageMotion.current
+    val providers = com.usagelimits.aiquota.AiQuotaFeatures.providers
+    val transition = rememberInfiniteTransition(label = "hero")
+    Box(Modifier.fillMaxWidth().height(168.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(164.dp).clip(CircleShape).background(UsageColors.Data.copy(alpha = 0.08f)))
+        Box(Modifier.size(116.dp).clip(CircleShape).background(UsageColors.Data.copy(alpha = 0.10f)))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            providers.forEachIndexed { index, provider ->
+                val lift = if (motion.enabled) {
+                    transition.animateFloat(
+                        initialValue = -4f,
+                        targetValue = 4f,
+                        animationSpec = infiniteRepeatable(
+                            tween(1600 + index * 250, easing = FastOutSlowInEasing), RepeatMode.Reverse,
+                        ),
+                        label = "float$index",
+                    )
+                } else null
+                Box(
+                    Modifier
+                        .size(60.dp)
+                        .graphicsLayer { translationY = (lift?.value ?: 0f).dp.toPx() }
+                        .clip(CircleShape)
+                        .background(UsageColors.Surface)
+                        .border(1.dp, UsageColors.Rule, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ProviderBadge(provider, 60.dp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptySteps() {
+    val steps = listOf(R.string.ui_empty_step_1, R.string.ui_empty_step_2, R.string.ui_empty_step_3)
+    val shape = MaterialTheme.shapes.medium
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(UsageColors.Surface).hairline(shape).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(stringResource(R.string.ui_empty_steps_title), style = MaterialTheme.typography.labelLarge, color = UsageColors.Ink)
+        steps.forEachIndexed { index, res ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier.size(24.dp).clip(CircleShape).background(UsageColors.Data.copy(alpha = 0.20f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text((index + 1).toString(), style = MaterialTheme.typography.labelMedium, color = UsageColors.Ink)
+                }
+                Text(stringResource(res), style = MaterialTheme.typography.bodyMedium, color = UsageColors.Muted)
+            }
         }
     }
 }

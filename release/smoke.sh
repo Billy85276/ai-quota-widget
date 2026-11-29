@@ -2,6 +2,7 @@
 # Runs inside the emulator job: install, open, walk the three screens, fail on a crash.
 set -euo pipefail
 APK="$1"
+ANIM="${2:-off}"
 PKG=app.aiquota.widget
 OUT=smoke-out
 mkdir -p "$OUT"
@@ -30,11 +31,17 @@ PY
 )"
   [ -n "$point" ] || { echo "找不到畫面元素：$1" >&2; return 1; }
   adb shell input tap $point
-  sleep 4
+  sleep "${TAP_WAIT:-4}"
 }
 
 shot 1-overview
-tap "新增帳號"
+if [ "${ANIM:-off}" = on ]; then
+  # Animations are running: keep a frame taken while the screen is still sliding in.
+  TAP_WAIT=0.25 tap "新增帳號"
+  shot 2a-add-account-mid
+  sleep 4
+fi
+[ "${ANIM:-off}" = on ] || tap "新增帳號"
 shot 2-add-account
 adb shell uiautomator dump /sdcard/ui.xml > /dev/null
 adb pull /sdcard/ui.xml "$OUT/add-account.xml" > /dev/null

@@ -3,7 +3,7 @@
 <resources>
     <string name="aiq_widget_name">AI 額度</string>
     <string name="aiq_widget_description">Claude、Codex、Antigravity 額度一格看完</string>
-    <string name="aiq_five_hour">5h</string>
+    <string name="aiq_five_hour">5時</string>
     <string name="aiq_week">週</string>
     <string name="aiq_month">月</string>
     <string name="aiq_missing">官方未回報</string>
@@ -24,9 +24,9 @@
     <string name="aiq_refreshing">更新中…</string>
     <string name="aiq_version">版本 %1$s</string>
     <string name="aiq_check_update">檢查更新</string>
-    <string name="aiq_update_channel">App 更新</string>
+    <string name="aiq_update_channel">應用程式更新</string>
     <string name="aiq_update_notify_title">AI 額度有新版本 %1$s</string>
-    <string name="aiq_update_notify_body">點這裡打開 App，按「立即更新」即可安裝。</string>
+    <string name="aiq_update_notify_body">點這裡打開應用程式，按「立即更新」即可安裝。</string>
     <string name="aiq_update_auto">自動安裝更新</string>
     <string name="aiq_update_auto_hint">背景發現新版會先下載好；Android 12 以上第一次更新後，之後的更新不用再按確認。</string>
     <string name="aiq_update_confirm_title">AI 額度更新已準備好</string>

@@ -230,11 +230,53 @@ internal fun TQuotaContent(frame: TQuotaFrame) {
 }
 
 /** Other accounts, then other model pools of the primary account. */
-private data class Extra(val label: String, val pool: QuotaPool, val accountId: String?)
+private data class Extra(val label: String, val pool: QuotaPool, val accountId: String?, val account: QuotaAccount? = null)
 
 private fun extrasOf(column: QuotaColumn): List<Extra> =
-    column.extras.map { Extra(it.label, it.main, it.id) } +
+    column.extras.map { Extra(it.label, it.main, it.id, it) } +
         column.primary?.otherPools.orEmpty().map { Extra(it.label.orEmpty(), it, null) }
+
+/** The word a card shows instead of figures when there is nothing to measure. */
+internal fun noDataLabel(context: Context, kind: NoData): String = context.getString(
+    when (kind) {
+        NoData.SIGNED_OUT -> R.string.ui_nodata_signed_out
+        NoData.FAILED -> R.string.ui_nodata_failed
+        NoData.MISSING -> R.string.ui_nodata_missing
+    },
+)
+
+/** One short sentence under that word; short, because a card is narrow. */
+internal fun noDataReason(context: Context, kind: NoData): String = context.getString(
+    when (kind) {
+        NoData.SIGNED_OUT -> R.string.ui_nodata_widget_signed_out
+        NoData.FAILED -> R.string.ui_nodata_widget_failed
+        NoData.MISSING -> R.string.ui_nodata_widget_missing
+    },
+)
+
+/** A bar with only its faint track: nothing is filled and no figure is written. */
+@Composable
+private fun EmptyTrack(theme: WidgetTheme, modifier: GlanceModifier) {
+    LinearProgressIndicator(
+        progress = 0f,
+        modifier = modifier,
+        color = ColorProvider(theme.muted),
+        backgroundColor = ColorProvider(theme.track.copy(alpha = 0.55f)),
+    )
+}
+
+/** The state and its reason on one line, above the two empty bars. */
+@Composable
+private fun NoDataNote(frame: TQuotaFrame, kind: NoData) {
+    val context = LocalContext.current
+    val theme = frame.prefs.theme
+    val warn = if (theme.light) Color(0xFFB45309) else Color(0xFFEAB308)
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(noDataLabel(context, kind), maxLines = 1, style = text(warn, 11, FontWeight.Bold))
+        Spacer(GlanceModifier.width(5.dp))
+        Text(noDataReason(context, kind), maxLines = 1, modifier = GlanceModifier.defaultWeight(), style = text(theme.muted, 9))
+    }
+}
 
 private fun visibleExtras(frame: TQuotaFrame, column: QuotaColumn, budget: Int): Int =
     if (column.provider.id in frame.prefs.expanded) minOf(extrasOf(column).size, budget.coerceAtLeast(0)) else 0
@@ -352,11 +394,20 @@ private fun ProviderCard(
             if (full && account.label.isNotBlank()) {
                 Text(maskLabel(account.label), maxLines = 1, style = text(theme.muted, 9))
             }
-            Bar(frame, account.main.short, wide, showReset, stale = account.stale, roomy = roomy)
-            Bar(frame, account.main.long, wide, showReset, stale = account.stale, roomy = roomy)
+            val noData = account.noData
+            if (noData != null) {
+                NoDataNote(frame, noData)
+                Bar(frame, account.main.short, wide, showReset, stale = true, roomy = roomy, empty = true)
+                Bar(frame, account.main.long, wide, showReset, stale = true, roomy = roomy, empty = true)
+            } else {
+                Bar(frame, account.main.short, wide, showReset, stale = account.stale, roomy = roomy)
+                Bar(frame, account.main.long, wide, showReset, stale = account.stale, roomy = roomy)
+            }
             if (full && !wide) {
                 Row(GlanceModifier.fillMaxWidth().height(sized(if (extras.isNotEmpty()) 30 else 18)), verticalAlignment = Alignment.CenterVertically) {
-                    val note = if (account.needsLogin) {
+                    val note = if (noData != null) {
+                        ""
+                    } else if (account.needsLogin) {
                         context.getString(R.string.aiq_login_again)
                     } else {
                         resetNote(context, account.main, frame.nowMs, frame.prefs.clock24)
@@ -378,8 +429,15 @@ private fun ProviderCard(
                         } ?: open
                         Column(GlanceModifier.fillMaxWidth().padding(top = 3.dp).clickable(tap)) {
                             Text(extra.label, maxLines = 1, style = text(theme.muted, 10, FontWeight.Bold))
-                            Bar(frame, extra.pool.short, wide, showReset, stale = account.stale)
-                            Bar(frame, extra.pool.long, wide, showReset, stale = account.stale)
+                            val extraNoData = extra.account?.noData ?: NoData.MISSING.takeIf { extra.pool.hasNoFigure }
+                            if (extraNoData != null) {
+                                Text(noDataLabel(context, extraNoData), maxLines = 1, style = text(theme.muted, 10))
+                                Bar(frame, extra.pool.short, wide, showReset, stale = true, empty = true)
+                                Bar(frame, extra.pool.long, wide, showReset, stale = true, empty = true)
+                            } else {
+                                Bar(frame, extra.pool.short, wide, showReset, stale = account.stale)
+                                Bar(frame, extra.pool.long, wide, showReset, stale = account.stale)
+                            }
                         }
                     }
                 }
@@ -423,6 +481,8 @@ private fun Bar(
     showReset: Boolean,
     stale: Boolean,
     roomy: Boolean = false,
+    /** Nothing to measure: the bar is drawn with only its faint track, and no figure or reset time. */
+    empty: Boolean = false,
 ) {
     val context = LocalContext.current
     val theme = frame.prefs.theme
@@ -432,8 +492,15 @@ private fun Bar(
     ) {
         Text(
             context.getString(kindLabel(cell.kind)), maxLines = 1,
-            modifier = GlanceModifier.width(sized(frame.prefs.labelWidthDp)), style = text(theme.ink, frame.prefs.labelSp, FontWeight.Bold),
+            modifier = GlanceModifier.width(sized(frame.prefs.labelWidthDp)),
+            style = text(if (empty) theme.muted else theme.ink, frame.prefs.labelSp, FontWeight.Bold),
         )
+        if (empty) {
+            EmptyTrack(theme, GlanceModifier.defaultWeight().height(if (roomy) 8.dp else 6.dp))
+            Spacer(GlanceModifier.width(sized(34)))
+            if (wide && showReset) Spacer(GlanceModifier.width(sized(70)))
+            return@Row
+        }
         if (cell.state == CellState.MISSING) {
             Text(
                 context.getString(R.string.aiq_missing), maxLines = 1,
@@ -481,6 +548,17 @@ private fun MiniRow(frame: TQuotaFrame, column: QuotaColumn, showRefresh: Boolea
                 context.getString(R.string.aiq_sign_in), maxLines = 1,
                 modifier = GlanceModifier.defaultWeight(), style = text(theme.muted, 11),
             )
+        } else if (account.noData != null) {
+            Text(noDataLabel(context, account.noData!!), maxLines = 1, style = text(theme.muted, 11, FontWeight.Bold))
+            Spacer(GlanceModifier.width(6.dp))
+            listOf(account.main.short, account.main.long).forEach { cell ->
+                Row(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(context.getString(kindLabel(cell.kind)), maxLines = 1, style = text(theme.muted, 9, FontWeight.Bold))
+                    Spacer(GlanceModifier.width(3.dp))
+                    EmptyTrack(theme, GlanceModifier.defaultWeight().height(5.dp))
+                    Spacer(GlanceModifier.width(4.dp))
+                }
+            }
         } else {
             listOf(account.main.short, account.main.long).forEach { cell ->
                 val value = shownPercent(cell, frame.mode)?.let { "$it%" } ?: "–"
@@ -543,9 +621,16 @@ internal fun clockTime(at: Long, nowMs: Long, use24h: Boolean = true): String {
     val now = Calendar.getInstance().apply { timeInMillis = nowMs }
     val sameDay = then.get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
         then.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)
-    val clock = if (use24h) "HH:mm" else "h:mma"
-    val text = SimpleDateFormat(if (sameDay) clock else "M/d $clock", Locale.US).format(Date(at))
-    return if (use24h) text else text.lowercase(Locale.US)
+    // On a Chinese phone the 12-hour form reads like the app's own: 下午2:50, not 2:50pm.
+    val chinese12 = !use24h && Locale.getDefault().language == "zh"
+    val clock = when {
+        use24h -> "HH:mm"
+        chinese12 -> "ah:mm"
+        else -> "h:mma"
+    }
+    val locale = if (chinese12) Locale.getDefault() else Locale.US
+    val text = SimpleDateFormat(if (sameDay) clock else "M/d $clock", locale).format(Date(at))
+    return if (use24h || chinese12) text else text.lowercase(Locale.US)
 }
 
 private fun text(color: Color, size: Int, weight: FontWeight = FontWeight.Normal, align: TextAlign? = null) =

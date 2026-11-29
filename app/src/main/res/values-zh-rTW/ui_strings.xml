@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_crumb_account_detail">帳號詳情</string>
+    <string name="ui_settings_subtitle">外觀、同步與更新</string>
+    <string name="ui_section_widget">桌面小工具</string>
+    <string name="ui_empty_steps_title">三步完成設定</string>
+    <string name="ui_empty_step_1">選擇服務</string>
+    <string name="ui_empty_step_2">登入授權</string>
+    <string name="ui_empty_step_3">回來看額度</string>
+    <string name="ui_step_pick">選擇服務</string>
+    <string name="ui_step_signin">登入授權</string>
+    <string name="ui_step_done">完成</string>
+    <string name="ui_step_desc">第 %1$d 步，共 %2$d 步：%3$s</string>
+    <string name="ui_nodata_signed_out">尚未登入</string>
+    <string name="ui_nodata_failed">讀取失敗</string>
+    <string name="ui_nodata_missing">找不到資料</string>
+    <string name="ui_nodata_never">還沒有讀到資料，請稍後重新整理。</string>
+    <string name="ui_nodata_reason_signed_out">尚未登入或登入已過期，請重新連結帳號。</string>
+    <string name="ui_nodata_reason_failed">讀取失敗：%1$s</string>
+    <string name="ui_nodata_reason_failed_plain">讀取失敗，請稍後重新整理。</string>
+    <string name="ui_nodata_reason_missing">官方沒有回報這個帳號的額度。</string>
+    <string name="ui_nodata_widget_signed_out">點一下重新登入</string>
+    <string name="ui_nodata_widget_failed">請稍後再試</string>
+    <string name="ui_nodata_widget_missing">官方未回報</string>
+</resources>

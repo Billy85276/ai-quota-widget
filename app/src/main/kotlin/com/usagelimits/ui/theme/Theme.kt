@@ -110,6 +110,15 @@ private val UsageShapes = Shapes(
     extraLarge = RoundedCornerShape(12.dp),
 )
 
+/** The app's shapes when [LocalPolish] is on: cards 16, controls 12, nothing sharper. */
+private val PolishShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp),
+)
+
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun UsageLimitsTheme(
@@ -117,6 +126,8 @@ fun UsageLimitsTheme(
     providerIcons: Map<String, String> = emptyMap(),
     textFont: TextFont = TextFont.ROBOTO,
     figureFont: FigureFont = FigureFont.ROBOTO_MONO,
+    /** The richer finish (see [LocalPolish]); the app turns it on, the upstream tests leave it off. */
+    polish: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val palette = appTheme.colors
@@ -128,6 +139,7 @@ fun UsageLimitsTheme(
         LocalTextFont provides textFont,
         LocalFigureFont provides figureFont,
         LocalMotionEnabled provides rememberMotionEnabled(),
+        LocalPolish provides polish,
         LocalProviderIcons provides providerIcons,
         LocalRippleConfiguration provides remember(palette) {
             RippleConfiguration(palette.Ink, RippleAlpha(0.1f, 0.1f, 0.1f, 0.1f))
@@ -135,7 +147,7 @@ fun UsageLimitsTheme(
     ) {
         MaterialTheme(
             colorScheme = scheme,
-            shapes = UsageShapes,
+            shapes = if (polish) PolishShapes else UsageShapes,
             typography = textFont.face.typography,
             content = content,
         )

@@ -36,17 +36,30 @@ import com.usagelimits.aiquota.update.UpdateController
 import com.usagelimits.aiquota.update.UpdatePrefs
 import com.usagelimits.aiquota.update.UpdateState
 import com.usagelimits.aiquota.update.UpdateStatusText
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
 import com.usagelimits.ui.components.OutlineButton
+import com.usagelimits.ui.components.SectionHeader
 import com.usagelimits.ui.components.TextAction
+import com.usagelimits.ui.components.ToggleRow
 import com.usagelimits.ui.components.UsageCard
+import com.usagelimits.ui.theme.LocalPolish
 import com.usagelimits.ui.theme.UsageColors
+import com.usagelimits.ui.theme.entrance
 import kotlinx.coroutines.launch
 
 /** This fork's two settings: how the widget looks, and which version is installed. */
 @Composable
 fun AiQuotaSettings() {
+    val polish = LocalPolish.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // With the richer finish each card sits under a heading, so the groups are easy to tell apart.
+        if (polish) SectionHeader(stringResource(R.string.ui_section_widget))
         ThemeCard()
+        if (polish) SectionHeader(stringResource(R.string.aiq_update_channel))
         VersionCard()
     }
 }
@@ -57,7 +70,7 @@ private fun ThemeCard() {
     val store = remember { AiQuotaPrefs(context.applicationContext) }
     val prefs by store.prefs.collectAsState(initial = WidgetPrefs())
     val scope = rememberCoroutineScope()
-    UsageCard {
+    UsageCard(Modifier.entrance("settings:theme", 1)) {
         Text(
             stringResource(R.string.aiq_settings_widget_theme),
             style = MaterialTheme.typography.titleMedium,
@@ -88,7 +101,18 @@ private fun ThemeCard() {
                                     TQuotaWidget().updateAll(context.applicationContext)
                                 }
                             },
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        // The chosen colour carries a tick, so it does not rely on the border alone.
+                        if (selected) {
+                            Box(
+                                Modifier.size(22.dp).clip(CircleShape).background(UsageColors.Ink),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Default.Check, contentDescription = null, tint = UsageColors.OnInk, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -157,7 +181,7 @@ private fun ThemeCard() {
 private fun VersionCard() {
     val context = LocalContext.current
     val state by UpdateController.state.collectAsState()
-    UsageCard {
+    UsageCard(Modifier.entrance("settings:version", 3)) {
         Text(
             stringResource(R.string.aiq_version, BuildConfig.VERSION_NAME),
             style = MaterialTheme.typography.titleMedium,
@@ -182,16 +206,12 @@ private fun VersionCard() {
         }
         Spacer(Modifier.height(8.dp))
         var auto by remember { androidx.compose.runtime.mutableStateOf(UpdatePrefs.autoInstall(context)) }
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.aiq_update_auto), style = MaterialTheme.typography.bodyLarge, color = UsageColors.Ink)
-                Text(stringResource(R.string.aiq_update_auto_hint), style = MaterialTheme.typography.bodySmall, color = UsageColors.Muted)
-            }
-            androidx.compose.material3.Switch(
-                checked = auto,
-                onCheckedChange = { auto = it; UpdatePrefs.setAutoInstall(context, it) },
-            )
-        }
+        ToggleRow(
+            title = stringResource(R.string.aiq_update_auto),
+            subtitle = stringResource(R.string.aiq_update_auto_hint),
+            checked = auto,
+            onChange = { auto = it; UpdatePrefs.setAutoInstall(context, it) },
+        )
         // The way out that does not depend on the in-app updater working.
         TextAction(
             stringResource(R.string.aiq_open_download),

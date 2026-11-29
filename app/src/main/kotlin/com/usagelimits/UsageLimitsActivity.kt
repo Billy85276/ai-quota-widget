@@ -100,6 +100,7 @@ class UsageLimitsActivity : ComponentActivity() {
             UsageLimitsTheme(
                 appTheme = theme, providerIcons = settings.providerIcons,
                 textFont = settings.textFont, figureFont = settings.figureFont,
+                polish = true,
             ) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.usagelimits.ui.LocalAnimateClaudeCodeIcon provides settings.animateClaudeCodeIcon,

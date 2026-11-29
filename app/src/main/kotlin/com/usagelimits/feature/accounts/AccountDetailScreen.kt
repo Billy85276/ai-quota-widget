@@ -47,8 +47,13 @@ import com.usagelimits.ui.components.UsageCard
 import com.usagelimits.ui.components.UsageWindowRow
 import com.usagelimits.ui.text.rememberCountdownTexts
 import com.usagelimits.ui.text.storedMessageText
+import com.usagelimits.ui.theme.LocalPolish
 import com.usagelimits.ui.theme.UsageColors
 import com.usagelimits.ui.theme.UsageType
+import com.usagelimits.ui.theme.entrance
+import com.usagelimits.ui.components.NoDataBlock
+import com.usagelimits.ui.components.StatusChip
+import com.usagelimits.ui.components.noDataKind
 
 /**
  * One account in full: every window, its reset credits, and account management.
@@ -112,6 +117,11 @@ fun AccountDetailScreen(
     val severity = snapshot?.severityAt(nowMs, staleAfterMs)
     // Old or failed: the figures stay, in grey.
     val stale = severity == Severity.STALE || severity == Severity.ERROR
+    val polish = LocalPolish.current
+    // With the richer finish an account with nothing to measure shows a state and a reason only:
+    // no percentage, no bar and no dash.
+    val noData = if (polish) snapshot.noDataKind() else null
+    val entranceKey = "detail:${usage.account.localId}"
 
     LazyColumn(
         modifier = modifier
@@ -124,7 +134,13 @@ fun AccountDetailScreen(
             item { AccountStorageError(onRetryStorage) }
         }
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val statusLabel = if (snapshot?.connectionStatus == com.usagelimits.core.model.ConnectionStatus.RECONNECT_REQUIRED) {
+                stringResource(R.string.status_reconnect)
+            } else null
+            Row(
+                Modifier.entrance("$entranceKey:head", 0),
+                verticalAlignment = if (polish) Alignment.Top else Alignment.CenterVertically,
+            ) {
                 com.usagelimits.ui.ProviderBadge(provider = usage.account.provider, size = 34.dp,
                     figure = com.usagelimits.ui.FigureSlot.DETAIL,
                     mood = snapshot.claudeCodeMoodAt(nowMs), accountId = usage.account.localId)
@@ -140,10 +156,12 @@ fun AccountDetailScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = UsageColors.Muted,
                     )
+                    // Under the name, not beside it, so a long name and the state never crowd each other.
+                    if (polish && noData == null) {
+                        severity?.let { StatusMark(it, Modifier.padding(top = 8.dp), label = statusLabel) }
+                    }
                 }
-                severity?.let {
-                    StatusMark(it, label = if (snapshot.connectionStatus == com.usagelimits.core.model.ConnectionStatus.RECONNECT_REQUIRED) stringResource(R.string.status_reconnect) else null)
-                }
+                if (!polish) severity?.let { StatusMark(it, label = statusLabel) }
             }
         }
 
@@ -153,11 +171,21 @@ fun AccountDetailScreen(
                 " · " + if (age < 60_000) stringResource(R.string.account_last_attempt_just_now)
                     else stringResource(R.string.account_last_attempt_ago, Countdown.format(age, countdownTexts))
             } else ""
-            Text(
-                text = Countdown.freshnessLabel(usage.measurementAt, nowMs, countdownTexts) + attempt,
-                style = MaterialTheme.typography.bodySmall,
-                color = UsageColors.Faint,
-            )
+            val freshness = Countdown.freshnessLabel(usage.measurementAt, nowMs, countdownTexts)
+            if (polish) {
+                androidx.compose.foundation.layout.Column(Modifier.entrance("$entranceKey:fresh", 1), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    StatusChip(freshness, UsageColors.Faint)
+                    if (attempt.isNotEmpty()) {
+                        Text(attempt.removePrefix(" · "), style = MaterialTheme.typography.bodySmall, color = UsageColors.Faint)
+                    }
+                }
+            } else {
+                Text(
+                    text = freshness + attempt,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = UsageColors.Faint,
+                )
+            }
         }
         if (!snapshot?.restrictedWindows.isNullOrEmpty()) {
             item {
@@ -178,7 +206,12 @@ fun AccountDetailScreen(
                 InkButton(stringResource(R.string.account_reconnect), onReconnect, Modifier.fillMaxWidth())
             }
         }
-        snapshot?.errorMessage?.let { error ->
+        if (noData != null) {
+            item(key = "no-data") {
+                UsageCard(Modifier.entrance("$entranceKey:nodata", 2)) { NoDataBlock(snapshot, noData) }
+            }
+        }
+        if (noData == null) snapshot?.errorMessage?.let { error ->
             item {
                 UsageCard {
                     ErrorBlock(
@@ -197,8 +230,10 @@ fun AccountDetailScreen(
             }
         }
 
+        // A window with no figure is left out rather than drawn as a dash.
         val windows = snapshot?.windows.orEmpty()
-        if (windows.isNotEmpty()) {
+            .filter { !polish || it.remainingPercent != null || it.exhausted }
+        if (noData == null && windows.isNotEmpty()) {
             item { SectionHeader(stringResource(R.string.account_section_limits)) }
             // One ledger card; grouped windows keep their heading so a shared quota bucket
             // reads as one thing.
@@ -206,7 +241,7 @@ fun AccountDetailScreen(
                 val rowPadding = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                 val ungrouped = windows.filter { it.group == null }
                 val groups = windows.filter { it.group != null }.groupBy { it.group!! }
-                UsageCard(contentPadding = PaddingValues(0.dp)) {
+                UsageCard(Modifier.entrance("$entranceKey:limits", 2), contentPadding = PaddingValues(0.dp)) {
                     var first = true
                     fun divide(): Boolean { val had = !first; first = false; return had }
                     // A row is the window it shows, not its place: see AccountCard.
