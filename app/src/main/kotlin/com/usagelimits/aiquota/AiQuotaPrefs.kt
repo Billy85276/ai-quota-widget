@@ -24,7 +24,7 @@ data class WidgetPrefs(
 ) {
     val labelSp: Int get() = intArrayOf(10, 12, 14)[labelSize.coerceIn(0, 2)]
     val labelWidthDp: Int get() = intArrayOf(20, 24, 28)[labelSize.coerceIn(0, 2)]
-    val labelRowExtra: Int get() = intArrayOf(0, 1, 3)[labelSize.coerceIn(0, 2)]
+    val labelRowExtra: Int get() = intArrayOf(0, 4, 7)[labelSize.coerceIn(0, 2)]
     /** Height the two bars add beyond the default, so the layout steps down before cutting. */
     val labelExtraDp: Float get() = 2f * labelRowExtra
 }
