@@ -12,6 +12,11 @@ on:
         type: choice
         options: [open, update]
         default: open
+      animations:
+        description: 'on: leave system animations running and also keep frames taken right after each tap'
+        type: choice
+        options: ['off', 'on']
+        default: 'off'
 
 permissions:
   contents: read
@@ -39,8 +44,8 @@ jobs:
           api-level: 34
           arch: x86_64
           profile: pixel_7
-          disable-animations: true
-          script: bash release/${{ inputs.scenario == 'update' && 'smoke-update.sh' || 'smoke.sh' }} apk/ai-quota.apk
+          disable-animations: ${{ inputs.animations != 'on' }}
+          script: bash release/${{ inputs.scenario == 'update' && 'smoke-update.sh' || 'smoke.sh' }} apk/ai-quota.apk ${{ inputs.animations }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -86,6 +86,7 @@ import com.usagelimits.ui.NavigationLayout
 import com.usagelimits.ui.theme.AxisShift
 import com.usagelimits.ui.theme.LocalAppTheme
 import com.usagelimits.ui.theme.LocalFigureFont
+import com.usagelimits.ui.theme.LocalPolish
 import com.usagelimits.ui.theme.LocalTextFont
 import com.usagelimits.ui.theme.UsageColors
 import com.usagelimits.ui.theme.UsageMotion
@@ -133,6 +134,19 @@ private fun NavBackStackEntry.isTab() = TABS.any { it.destination.route == desti
 /** Both ends of the change are tabs: peers, with no deeper or back between them. */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.betweenTabs() =
     initialState.isTab() && targetState.isTab()
+
+/** A tab's name; with the richer finish the selected one is bold so it reads at a glance. */
+@Composable
+private fun TabLabel(text: String, selected: Boolean, polish: Boolean) {
+    val style = MaterialTheme.typography.labelMedium
+    Text(text, style = if (polish && selected) style.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) else style)
+}
+
+/** 1 when the tab being shown lies after the one leaving in the bar, -1 when before it. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabDirection(): Int {
+    fun position(entry: NavBackStackEntry) = TABS.indexOfFirst { it.destination.route == entry.destination.route }
+    return if (position(targetState) >= position(initialState)) 1 else -1
+}
 
 /**
  * Chrome that is on its way out or not yet in is a picture of the tabs, not the tabs: it takes
@@ -219,24 +233,27 @@ private fun NavigationChrome(
     Box(if (visible && arrived) placed else placed.inert()) { content() }
 }
 
-/** Top-left back arrow for pushed (second-level) screens. */
+/**
+ * A pushed (second-level) screen under a bar with the way back and a breadcrumb, "Overview ›
+ * Add account". [titleRes] names the screen; the parent is where this screen was opened from,
+ * read once when it is first shown so it does not change while the screen slides away.
+ */
 @Composable
-private fun BackBarColumn(onBack: () -> Unit, content: @Composable () -> Unit) {
-    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        ) {
-            androidx.compose.material3.IconButton(onClick = onBack) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.action_back),
-                    tint = UsageColors.Ink,
-                )
-            }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-    }
+private fun BackBarColumn(
+    navController: NavHostController,
+    @StringRes titleRes: Int,
+    onBack: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val from = remember { navController.previousBackStackEntry?.destination?.route }
+    val parent = stringResource(
+        when {
+            from == Destination.Settings.route -> R.string.tab_settings
+            from?.startsWith("account/") == true -> R.string.ui_crumb_account_detail
+            else -> R.string.tab_overview
+        },
+    )
+    com.usagelimits.ui.components.SubPageColumn(parent, stringResource(titleRes), onBack, content)
 }
 
 /**
@@ -272,6 +289,8 @@ internal fun NavigationShell(
     val motion = UsageMotion.current
     val reducedBack = !motion.enabled && routeKnown && navController.previousBackStackEntry != null
     val shift = with(LocalDensity.current) { AxisShift.roundToPx() }
+    val tabDrift = shift / 2
+    val polish = LocalPolish.current
     val rule = UsageColors.Rule
 
     fun navigateToTab(route: String) {
@@ -292,11 +311,11 @@ internal fun NavigationShell(
                         selected = shownTab == tab.destination.route,
                         onClick = { navigateToTab(tab.destination.route) },
                         icon = { Icon(tab.icon, contentDescription = null) },
-                        label = { Text(stringResource(tab.labelRes), style = MaterialTheme.typography.labelMedium) },
+                        label = { TabLabel(stringResource(tab.labelRes), shownTab == tab.destination.route, polish) },
                         colors = NavigationRailItemDefaults.colors(
-                            selectedIconColor = UsageColors.Ink,
-                            selectedTextColor = UsageColors.Ink,
-                            indicatorColor = UsageColors.Raised,
+                            selectedIconColor = if (polish) UsageColors.DataText else UsageColors.Ink,
+                            selectedTextColor = if (polish) UsageColors.DataText else UsageColors.Ink,
+                            indicatorColor = if (polish) UsageColors.Data.copy(alpha = 0.22f) else UsageColors.Raised,
                             unselectedIconColor = UsageColors.Faint,
                             unselectedTextColor = UsageColors.Faint,
                         ),
@@ -323,11 +342,11 @@ internal fun NavigationShell(
                                 selected = shownTab == tab.destination.route,
                                 onClick = { navigateToTab(tab.destination.route) },
                                 icon = { Icon(tab.icon, contentDescription = null) },
-                                label = { Text(stringResource(tab.labelRes), style = MaterialTheme.typography.labelMedium) },
+                                label = { TabLabel(stringResource(tab.labelRes), shownTab == tab.destination.route, polish) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = UsageColors.Ink,
-                                    selectedTextColor = UsageColors.Ink,
-                                    indicatorColor = UsageColors.Raised,
+                                    selectedIconColor = if (polish) UsageColors.DataText else UsageColors.Ink,
+                                    selectedTextColor = if (polish) UsageColors.DataText else UsageColors.Ink,
+                                    indicatorColor = if (polish) UsageColors.Data.copy(alpha = 0.22f) else UsageColors.Raised,
                                     unselectedIconColor = UsageColors.Faint,
                                     unselectedTextColor = UsageColors.Faint,
                                 ),
@@ -355,10 +374,23 @@ internal fun NavigationShell(
                 NavHost(
                     navController = navController,
                     startDestination = Destination.Overview.route,
-                    enterTransition = { if (betweenTabs()) motion.swapIn() else motion.axisIn(forward) },
-                    exitTransition = { if (betweenTabs()) motion.swapOut() else motion.axisOut(-forward) },
-                    popEnterTransition = { if (betweenTabs()) motion.swapIn() else motion.axisIn(-forward) },
-                    popExitTransition = { if (betweenTabs()) motion.swapOut() else motion.axisOut(forward) },
+                    // With the richer finish, tabs also drift a little towards the side the new tab lies on.
+                    enterTransition = {
+                        if (!betweenTabs()) motion.axisIn(forward)
+                        else if (polish) motion.axisIn(tabDirection() * tabDrift) else motion.swapIn()
+                    },
+                    exitTransition = {
+                        if (!betweenTabs()) motion.axisOut(-forward)
+                        else if (polish) motion.axisOut(-tabDirection() * tabDrift) else motion.swapOut()
+                    },
+                    popEnterTransition = {
+                        if (!betweenTabs()) motion.axisIn(-forward)
+                        else if (polish) motion.axisIn(tabDirection() * tabDrift) else motion.swapIn()
+                    },
+                    popExitTransition = {
+                        if (!betweenTabs()) motion.axisOut(forward)
+                        else if (polish) motion.axisOut(-tabDirection() * tabDrift) else motion.swapOut()
+                    },
                     predictivePopEnterTransition = { motion.peekIn(if (betweenTabs()) 0 else -forward) },
                     predictivePopExitTransition = { motion.peelOut(if (betweenTabs()) 0 else forward) },
                     builder = routes,
@@ -529,7 +561,7 @@ fun UsageLimitsNavigation(container: AppContainer, windowSizeClass: WindowSizeCl
             }
 
             composable(Destination.ManageCredits.route) {
-                BackBarColumn(onBack = { navController.popBackStack() }) {
+                BackBarColumn(navController, R.string.credit_manage, onBack = { navController.popBackStack() }) {
 ManageCreditsScreen(
                     credits = state.credits,
                     nowMs = nowMs,
@@ -557,7 +589,7 @@ ManageCreditsScreen(
                         ?.let { addViewModel.startInitialLogin(context, it) }
                 }
 
-                BackBarColumn(onBack = { navController.popBackStack() }) {
+                BackBarColumn(navController, R.string.add_account_title, onBack = { navController.popBackStack() }) {
 AddAccountScreen(
                     state = addState,
                     providers = addViewModel.availableProviders(),
@@ -582,7 +614,7 @@ AddAccountScreen(
                 val addViewModel: AddCreditViewModel =
                     viewModel(factory = AddCreditViewModel.Factory(container, appContext))
                 val addState by addViewModel.state.collectAsState()
-                BackBarColumn(onBack = { navController.popBackStack() }) {
+                BackBarColumn(navController, R.string.credit_add_title, onBack = { navController.popBackStack() }) {
 AddCreditScreen(
                     state = addState,
                     onSubmit = addViewModel::submit,
@@ -600,7 +632,7 @@ AddCreditScreen(
 
             composable(Destination.CreditDetail.route) { entry ->
                 val creditId = entry.arguments?.getString("creditId")
-                BackBarColumn(onBack = { navController.popBackStack() }) {
+                BackBarColumn(navController, R.string.credit_manage, onBack = { navController.popBackStack() }) {
 CreditDetailScreen(
                     entry = state.credits.firstOrNull { it.id == creditId },
                     nowMs = nowMs,
@@ -625,7 +657,7 @@ CreditDetailScreen(
                     ?.let { container.providerRegistry.forId(it)?.supportsResetCredits }
                     ?: false
 
-                BackBarColumn(onBack = { navController.popBackStack() }) {
+                BackBarColumn(navController, R.string.ui_crumb_account_detail, onBack = { navController.popBackStack() }) {
 AccountDetailScreen(
                     usage = usage,
                     loaded = state.loaded,

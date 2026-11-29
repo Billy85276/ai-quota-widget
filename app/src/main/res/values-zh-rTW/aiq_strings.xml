@@ -3,7 +3,7 @@
 <resources>
     <string name="aiq_widget_name">AI 額度</string>
     <string name="aiq_widget_description">Claude、Codex、Antigravity 額度一格看完</string>
-    <string name="aiq_five_hour">5h</string>
+    <string name="aiq_five_hour">5時</string>
     <string name="aiq_week">週</string>
     <string name="aiq_month">月</string>
     <string name="aiq_missing">官方未回報</string>

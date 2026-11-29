@@ -80,6 +80,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
@@ -89,9 +90,15 @@ import androidx.compose.ui.unit.dp
 import com.usagelimits.core.model.Severity
 import com.usagelimits.core.model.UsageWindow
 import com.usagelimits.core.time.Countdown
+import com.usagelimits.ui.theme.LocalPolish
 import com.usagelimits.ui.theme.SeverityPalette
 import com.usagelimits.ui.theme.UsageColors
 import com.usagelimits.ui.theme.UsageType
+import com.usagelimits.ui.theme.hairline
+import com.usagelimits.ui.theme.pressScale
+import com.usagelimits.ui.theme.shimmer
+import com.usagelimits.ui.theme.softShadow
+import androidx.compose.runtime.LaunchedEffect
 import kotlin.math.roundToInt
 
 private val BarRadius = 3.dp
@@ -151,7 +158,13 @@ fun UsageBar(
 @Composable
 private fun QuotaBarTrack(target: Float, fill: Color?, modifier: Modifier, height: Dp) {
     val motion = UsageMotion.current
-    val animated = animateFloatAsState(targetValue = target, animationSpec = motion.move(), label = "usageBar")
+    // With the richer finish a bar fills from empty when it first appears; otherwise (and in the
+    // upstream tests) it starts at its figure, as it always did.
+    var entered by remember { mutableStateOf(!LocalPolish.current) }
+    if (!entered) LaunchedEffect(Unit) { entered = true }
+    val animated = animateFloatAsState(
+        targetValue = if (entered) target else 0f, animationSpec = motion.move(), label = "usageBar",
+    )
     val track = UsageColors.Rule
 
     Box(
@@ -183,6 +196,11 @@ fun Dot(color: Color, modifier: Modifier = Modifier, size: Dp = 8.dp) {
 /** The "Low" / "Reconnect" mark: a dot and a word, no fill. Not drawn for a healthy account. */
 @Composable
 fun StatusMark(severity: Severity, modifier: Modifier = Modifier, label: String? = null) {
+    if (LocalPolish.current) {
+        // The richer finish names every state, healthy included, in one tinted pill.
+        StatusChip(label ?: stringResource(SeverityPalette.labelRes(severity)), SeverityPalette.accent(severity), modifier)
+        return
+    }
     if (severity == Severity.HEALTHY) return
     Row(
         modifier = modifier,
@@ -195,6 +213,25 @@ fun StatusMark(severity: Severity, modifier: Modifier = Modifier, label: String?
             style = MaterialTheme.typography.labelMedium,
             color = UsageColors.Muted,
         )
+    }
+}
+
+/**
+ * A state as one pill: a dot and a word on a tint of the same colour. Reading, failed, signed out,
+ * needs reconnecting and last updated all use it, so a state looks the same on every screen.
+ */
+@Composable
+fun StatusChip(label: String, color: Color, modifier: Modifier = Modifier, busy: Boolean = false) {
+    Row(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(color.copy(alpha = 0.16f))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (busy) Spinner(Modifier.size(10.dp), color = color) else Dot(color, size = 6.dp)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = UsageColors.Ink, maxLines = 1)
     }
 }
 
@@ -457,12 +494,15 @@ fun UsageCard(
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val shape = MaterialTheme.shapes.medium
+    val base = if (onClick != null) modifier.fillMaxWidth().pressScale(interaction, 0.98f) else modifier.fillMaxWidth()
     Column(
-        modifier = modifier
-            .fillMaxWidth()
+        modifier = base
             .then(if (onClick != null) Modifier.clickable(interaction, indication = null, onClick = onClick) else Modifier)
-            .clip(MaterialTheme.shapes.medium)
+            .softShadow(shape)
+            .clip(shape)
             .background(UsageColors.Surface)
+            .hairline(shape)
             .then(if (onClick != null) Modifier.indication(interaction, ripple()) else Modifier)
             .padding(contentPadding),
         content = content,
@@ -481,6 +521,18 @@ fun SectionHeader(
     title: String,
     modifier: Modifier = Modifier,
 ) {
+    if (LocalPolish.current) {
+        // A small accent bar in front of the title makes each group of settings easy to find.
+        Row(
+            modifier = modifier.fillMaxWidth().padding(top = 24.dp).semantics { heading() },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.size(width = 4.dp, height = 16.dp).clip(CircleShape).background(UsageColors.Data))
+            Text(text = title, style = MaterialTheme.typography.titleMedium, color = UsageColors.Ink)
+        }
+        return
+    }
     Text(
         text = title,
         modifier = modifier.fillMaxWidth().padding(top = 24.dp),
@@ -562,9 +614,14 @@ fun ToggleRow(
 
 private val ControlPadding = PaddingValues(horizontal = 16.dp)
 
+/** 44dp as upstream drew it; 48dp, the accessibility minimum, with the richer finish. */
+@Composable
+private fun controlHeight(): Dp = if (LocalPolish.current) 48.dp else 44.dp
+
 /** The screen's one filled primary: ink fill, ground label. */
 @Composable
 fun InkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) {
+    val interaction = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = enabled,
@@ -576,7 +633,8 @@ fun InkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
             disabledContainerColor = UsageColors.Raised,
             disabledContentColor = UsageColors.Muted,
         ),
-        modifier = modifier.height(44.dp),
+        interactionSource = interaction,
+        modifier = modifier.height(controlHeight()).pressScale(interaction, 0.97f),
     ) {
         if (busy) {
             Spinner(color = UsageColors.Muted)
@@ -596,6 +654,7 @@ fun OutlineButton(
     color: Color = UsageColors.Ink,
     leading: (@Composable () -> Unit)? = null,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
@@ -603,7 +662,8 @@ fun OutlineButton(
         contentPadding = ControlPadding,
         border = BorderStroke(1.dp, UsageColors.Control),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = color, disabledContentColor = UsageColors.Muted),
-        modifier = modifier.height(44.dp),
+        interactionSource = interaction,
+        modifier = modifier.height(controlHeight()).pressScale(interaction, 0.97f),
     ) {
         leading?.let { it(); Spacer(Modifier.width(8.dp)) }
         Text(text, style = MaterialTheme.typography.labelLarge)
@@ -614,10 +674,11 @@ fun OutlineButton(
 @Composable
 fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = UsageColors.Ink, enabled: Boolean = true) {
     val interaction = remember { MutableInteractionSource() }
+    val touch = controlHeight()
     Box(
         modifier = modifier
-            .heightIn(min = 44.dp)
-            .widthIn(min = 44.dp)
+            .heightIn(min = touch)
+            .widthIn(min = touch)
             // The whole box takes the press; its highlight alone gets the corners every control has.
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .clip(MaterialTheme.shapes.small)
@@ -641,6 +702,7 @@ fun Spinner(modifier: Modifier = Modifier, color: Color = UsageColors.Muted) {
 @Composable
 fun SegmentedRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val rule = UsageColors.Rule
+    val frameRadius = if (LocalPolish.current) 12.dp else 6.dp
     Row(
         modifier = modifier
             .horizontalScroll(rememberScrollState())
@@ -653,7 +715,7 @@ fun SegmentedRow(modifier: Modifier = Modifier, content: @Composable () -> Unit)
                     rule,
                     topLeft = Offset(stroke / 2, (size.height - h) / 2),
                     size = Size(size.width - stroke, h),
-                    cornerRadius = CornerRadius(6.dp.toPx()),
+                    cornerRadius = CornerRadius(frameRadius.toPx()),
                     style = Stroke(stroke),
                 )
             }
@@ -757,7 +819,8 @@ fun SkeletonBar(height: Dp, fraction: Float = 1f, modifier: Modifier = Modifier)
             .fillMaxWidth(fraction)
             .height(height)
             .clip(BarShape)
-            .background(UsageColors.Raised),
+            .background(UsageColors.Raised)
+            .shimmer(),
     )
 }
 

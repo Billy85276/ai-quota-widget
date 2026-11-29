@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the interface overhaul. Kept apart from strings.xml, which the German test compares line by line. -->
+<resources>
+    <string name="ui_crumb_account_detail">Account details</string>
+    <string name="ui_settings_subtitle">Look, sync and updates</string>
+    <string name="ui_section_widget">Home screen widget</string>
+    <string name="ui_empty_steps_title">Three steps to start</string>
+    <string name="ui_empty_step_1">Pick a service</string>
+    <string name="ui_empty_step_2">Sign in</string>
+    <string name="ui_empty_step_3">Come back to see your limits</string>
+    <string name="ui_step_pick">Pick a service</string>
+    <string name="ui_step_signin">Sign in</string>
+    <string name="ui_step_done">Done</string>
+    <string name="ui_step_desc">Step %1$d of %2$d: %3$s</string>
+    <string name="ui_nodata_signed_out">Not signed in</string>
+    <string name="ui_nodata_failed">Could not read</string>
+    <string name="ui_nodata_missing">No data found</string>
+    <string name="ui_nodata_never">No reading yet. Pull down or tap refresh in a moment.</string>
+    <string name="ui_nodata_reason_signed_out">You are signed out or the sign-in expired. Reconnect the account to see its limits.</string>
+    <string name="ui_nodata_reason_failed">Could not read: %1$s</string>
+    <string name="ui_nodata_reason_failed_plain">Could not read this account. Try refreshing again.</string>
+    <string name="ui_nodata_reason_missing">The service did not report any limits for this account.</string>
+    <string name="ui_nodata_widget_signed_out">Tap to sign in again</string>
+    <string name="ui_nodata_widget_failed">Try again later</string>
+    <string name="ui_nodata_widget_missing">Not reported</string>
+</resources>

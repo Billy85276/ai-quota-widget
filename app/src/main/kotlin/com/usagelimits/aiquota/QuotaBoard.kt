@@ -38,7 +38,25 @@ data class QuotaAccount(
     val stale: Boolean,
     val needsLogin: Boolean,
     val measuredAt: Long?,
+    /** The last read failed outright. */
+    val failed: Boolean = false,
 )
+
+/** Why a card has nothing to measure: it then shows a state and a reason, never a figure or a bar. */
+enum class NoData { SIGNED_OUT, FAILED, MISSING }
+
+/** Both bars of the pool have no figure. */
+val QuotaPool.hasNoFigure: Boolean
+    get() = short.state == CellState.MISSING && long.state == CellState.MISSING
+
+/** Null when the account has something to show. */
+val QuotaAccount.noData: NoData?
+    get() = when {
+        needsLogin -> NoData.SIGNED_OUT
+        failed -> NoData.FAILED
+        main.hasNoFigure && otherPools.all { it.hasNoFigure } -> NoData.MISSING
+        else -> null
+    }
 
 /** One service's accounts; the first is the primary. */
 data class QuotaColumn(val provider: ProviderId, val accounts: List<QuotaAccount>) {
@@ -94,6 +112,7 @@ object QuotaBoardBuilder {
             stale = stale,
             needsLogin = needsLogin,
             measuredAt = measured,
+            failed = snapshot?.status == SnapshotStatus.FAILED,
         )
     }
 

@@ -230,11 +230,41 @@ internal fun TQuotaContent(frame: TQuotaFrame) {
 }
 
 /** Other accounts, then other model pools of the primary account. */
-private data class Extra(val label: String, val pool: QuotaPool, val accountId: String?)
+private data class Extra(val label: String, val pool: QuotaPool, val accountId: String?, val account: QuotaAccount? = null)
 
 private fun extrasOf(column: QuotaColumn): List<Extra> =
-    column.extras.map { Extra(it.label, it.main, it.id) } +
+    column.extras.map { Extra(it.label, it.main, it.id, it) } +
         column.primary?.otherPools.orEmpty().map { Extra(it.label.orEmpty(), it, null) }
+
+/** The word a card shows instead of figures when there is nothing to measure. */
+internal fun noDataLabel(context: Context, kind: NoData): String = context.getString(
+    when (kind) {
+        NoData.SIGNED_OUT -> R.string.ui_nodata_signed_out
+        NoData.FAILED -> R.string.ui_nodata_failed
+        NoData.MISSING -> R.string.ui_nodata_missing
+    },
+)
+
+/** One short sentence under that word; short, because a card is narrow. */
+internal fun noDataReason(context: Context, kind: NoData): String = context.getString(
+    when (kind) {
+        NoData.SIGNED_OUT -> R.string.ui_nodata_widget_signed_out
+        NoData.FAILED -> R.string.ui_nodata_widget_failed
+        NoData.MISSING -> R.string.ui_nodata_widget_missing
+    },
+)
+
+/** A state and a reason in place of the bars: no percentage, no bar, no dash. */
+@Composable
+private fun NoDataNote(frame: TQuotaFrame, kind: NoData, full: Boolean) {
+    val context = LocalContext.current
+    val theme = frame.prefs.theme
+    val warn = if (theme.light) Color(0xFFB45309) else Color(0xFFEAB308)
+    Column(GlanceModifier.fillMaxWidth()) {
+        Text(noDataLabel(context, kind), maxLines = 1, style = text(warn, 12, FontWeight.Bold))
+        Text(noDataReason(context, kind), maxLines = if (full) 2 else 1, style = text(theme.muted, 10))
+    }
+}
 
 private fun visibleExtras(frame: TQuotaFrame, column: QuotaColumn, budget: Int): Int =
     if (column.provider.id in frame.prefs.expanded) minOf(extrasOf(column).size, budget.coerceAtLeast(0)) else 0
@@ -352,11 +382,18 @@ private fun ProviderCard(
             if (full && account.label.isNotBlank()) {
                 Text(maskLabel(account.label), maxLines = 1, style = text(theme.muted, 9))
             }
-            Bar(frame, account.main.short, wide, showReset, stale = account.stale, roomy = roomy)
-            Bar(frame, account.main.long, wide, showReset, stale = account.stale, roomy = roomy)
+            val noData = account.noData
+            if (noData != null) {
+                NoDataNote(frame, noData, full)
+            } else {
+                Bar(frame, account.main.short, wide, showReset, stale = account.stale, roomy = roomy)
+                Bar(frame, account.main.long, wide, showReset, stale = account.stale, roomy = roomy)
+            }
             if (full && !wide) {
                 Row(GlanceModifier.fillMaxWidth().height(sized(if (extras.isNotEmpty()) 30 else 18)), verticalAlignment = Alignment.CenterVertically) {
-                    val note = if (account.needsLogin) {
+                    val note = if (noData != null) {
+                        ""
+                    } else if (account.needsLogin) {
                         context.getString(R.string.aiq_login_again)
                     } else {
                         resetNote(context, account.main, frame.nowMs, frame.prefs.clock24)
@@ -378,8 +415,13 @@ private fun ProviderCard(
                         } ?: open
                         Column(GlanceModifier.fillMaxWidth().padding(top = 3.dp).clickable(tap)) {
                             Text(extra.label, maxLines = 1, style = text(theme.muted, 10, FontWeight.Bold))
-                            Bar(frame, extra.pool.short, wide, showReset, stale = account.stale)
-                            Bar(frame, extra.pool.long, wide, showReset, stale = account.stale)
+                            val extraNoData = extra.account?.noData ?: NoData.MISSING.takeIf { extra.pool.hasNoFigure }
+                            if (extraNoData != null) {
+                                Text(noDataLabel(context, extraNoData), maxLines = 1, style = text(theme.muted, 10))
+                            } else {
+                                Bar(frame, extra.pool.short, wide, showReset, stale = account.stale)
+                                Bar(frame, extra.pool.long, wide, showReset, stale = account.stale)
+                            }
                         }
                     }
                 }
@@ -480,6 +522,11 @@ private fun MiniRow(frame: TQuotaFrame, column: QuotaColumn, showRefresh: Boolea
             Text(
                 context.getString(R.string.aiq_sign_in), maxLines = 1,
                 modifier = GlanceModifier.defaultWeight(), style = text(theme.muted, 11),
+            )
+        } else if (account.noData != null) {
+            Text(
+                noDataLabel(context, account.noData!!), maxLines = 1,
+                modifier = GlanceModifier.defaultWeight(), style = text(theme.muted, 12, FontWeight.Bold),
             )
         } else {
             listOf(account.main.short, account.main.long).forEach { cell ->

@@ -55,8 +55,10 @@ import com.usagelimits.ui.components.ToggleRow
 import com.usagelimits.ui.components.UsageCard
 import com.usagelimits.ui.text.percentFigureText
 import com.usagelimits.ui.text.rememberCountdownTexts
+import com.usagelimits.ui.theme.LocalPolish
 import com.usagelimits.ui.theme.SeverityPalette
 import com.usagelimits.ui.theme.UsageColors
+import com.usagelimits.ui.theme.entrance
 
 private val INTERVAL_CHOICES = listOf(5, 15, 30, 60, 180)
 
@@ -106,7 +108,13 @@ fun SettingsScreen(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item { ScreenTitle(stringResource(R.string.settings_title)) }
+        item {
+            ScreenTitle(
+                stringResource(R.string.settings_title),
+                Modifier.entrance("settings:title", 0),
+                stamp = if (LocalPolish.current) stringResource(R.string.ui_settings_subtitle) else null,
+            )
+        }
 
         item { com.usagelimits.aiquota.AiQuotaSettings() }
 
@@ -127,7 +135,7 @@ fun SettingsScreen(
         }
         item { SectionHeader(stringResource(R.string.settings_section_sync)) }
         item {
-            UsageCard {
+            UsageCard(Modifier.entrance("settings:sync", 4)) {
                 Text(
                     text = stringResource(R.string.settings_interval_title),
                     style = MaterialTheme.typography.titleMedium,
