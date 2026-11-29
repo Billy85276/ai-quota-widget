@@ -9,6 +9,7 @@ import androidx.compose.animation.togetherWith
 import com.usagelimits.ui.percentSideWordRes
 import com.usagelimits.ui.percentSpokenClauseRes
 import com.usagelimits.ui.text.percentFigureText
+import com.usagelimits.ui.text.providerLabel
 import com.usagelimits.ui.text.rememberCountdownTexts
 import com.usagelimits.ui.text.windowLabelRes
 import com.usagelimits.ui.theme.UsageMotion
@@ -264,7 +265,7 @@ fun UsageWindowRow(
     // reported is data and is shown as it came.
     val appLabelRes = windowLabelRes(window.label, window.category, window.scope)
     val label = when {
-        window.scope != UsageScope.GLOBAL -> window.label
+        window.scope != UsageScope.GLOBAL -> providerLabel(window.label)
         appLabelRes != null -> stringResource(appLabelRes)
         window.group != null && window.category == WindowCategory.FIVE_HOUR ->
             stringResource(R.string.window_label_five_hour)
@@ -275,7 +276,7 @@ fun UsageWindowRow(
         window.label.equals("Five Hour Limit Remaining", ignoreCase = true) ->
             stringResource(R.string.window_label_five_hour)
         window.label.equals("Weekly Limit Remaining", ignoreCase = true) -> stringResource(R.string.window_label_weekly)
-        else -> window.label
+        else -> providerLabel(window.label)
     }
     val reset = Countdown.resetLabel(window.resetAt, nowMs, rememberCountdownTexts())
     // A segment is a usage breakdown: its figure is always the used share, and says so in both modes.

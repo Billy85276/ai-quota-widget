@@ -120,7 +120,7 @@ jobs:
         env:
           ANDROID_KEYSTORE_PATH: ''
           README_ASSETS_DIR: ${{ github.workspace }}/readme-src
-        run: ./gradlew --no-daemon testDebugUnitTest --tests 'com.usagelimits.aiquota.Readme*'
+        run: ./gradlew --no-daemon testDebugUnitTest --tests 'com.usagelimits.aiquota.Readme*' --tests 'com.usagelimits.ui.text.ProviderLabelsTest'
       - uses: actions/upload-artifact@v7
         if: always()
         with:

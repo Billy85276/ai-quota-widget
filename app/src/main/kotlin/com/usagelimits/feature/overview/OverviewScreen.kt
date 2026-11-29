@@ -94,6 +94,7 @@ import com.usagelimits.core.model.WindowCategory
 import com.usagelimits.core.model.presentation
 import com.usagelimits.core.model.readingValidity
 import com.usagelimits.core.model.title
+import com.usagelimits.ui.text.providerLabel
 import com.usagelimits.core.notifications.NotificationEvaluator
 import com.usagelimits.core.settings.AppSettings
 import com.usagelimits.core.settings.OverviewLayout
@@ -888,7 +889,7 @@ private fun WindowGrid(lines: List<WindowLine>, columns: GridColumns) {
         groups[null]?.let { WindowLines(it, columns) }
         for ((group, pool) in groups) {
             if (group == null) continue
-            Text(group, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelMedium, color = UsageColors.Muted,
+            Text(providerLabel(group), Modifier.padding(top = 2.dp), style = MaterialTheme.typography.labelMedium, color = UsageColors.Muted,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             WindowLines(pool, columns)
         }
@@ -1047,12 +1048,12 @@ internal fun storedStatusMessage(snapshot: UsageSnapshot?, hasWindows: Boolean):
 internal fun windowLabel(window: UsageWindow): String {
     val appLabel = windowLabelRes(window.label, window.category, window.scope)
     return when {
-        window.scope != UsageScope.GLOBAL -> window.label
+        window.scope != UsageScope.GLOBAL -> providerLabel(window.label)
         appLabel != null -> stringResource(appLabel)
         window.group != null && window.category == WindowCategory.FIVE_HOUR -> stringResource(R.string.window_label_five_hour)
         window.group != null && window.category == WindowCategory.WEEKLY -> stringResource(R.string.window_label_weekly)
         window.group != null && window.category == WindowCategory.MONTHLY -> stringResource(R.string.window_label_monthly)
-        else -> window.label
+        else -> providerLabel(window.label)
     }
 }
 

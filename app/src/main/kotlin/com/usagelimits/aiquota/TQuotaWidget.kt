@@ -50,6 +50,8 @@ import com.usagelimits.R
 import com.usagelimits.UsageLimitsActivity
 import com.usagelimits.UsageLimitsApp
 import com.usagelimits.core.model.PercentDisplay
+import com.usagelimits.ui.text.isChineseLanguage
+import com.usagelimits.ui.text.translateProviderLabel
 import com.usagelimits.core.model.ProviderId
 import com.usagelimits.core.model.Severity
 import com.usagelimits.core.sync.SyncWorker
@@ -428,7 +430,10 @@ private fun ProviderCard(
                             )
                         } ?: open
                         Column(GlanceModifier.fillMaxWidth().padding(top = 3.dp).clickable(tap)) {
-                            Text(extra.label, maxLines = 1, style = text(theme.muted, 10, FontWeight.Bold))
+                            Text(
+                                translateProviderLabel(extra.label, isChineseLanguage(context.resources.configuration.locales.get(0)?.language)),
+                                maxLines = 1, style = text(theme.muted, 10, FontWeight.Bold),
+                            )
                             val extraNoData = extra.account?.noData ?: NoData.MISSING.takeIf { extra.pool.hasNoFigure }
                             if (extraNoData != null) {
                                 Text(noDataLabel(context, extraNoData), maxLines = 1, style = text(theme.muted, 10))

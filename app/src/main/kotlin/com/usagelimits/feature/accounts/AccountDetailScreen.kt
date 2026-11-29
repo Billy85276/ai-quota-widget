@@ -1,6 +1,7 @@
 package com.usagelimits.feature.accounts
 
 import com.usagelimits.core.model.title
+import com.usagelimits.ui.text.providerLabel
 import com.usagelimits.core.model.claudeCodeMoodAt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -254,7 +255,7 @@ fun AccountDetailScreen(
                     groups.forEach { (group, rows) ->
                         if (divide()) RuleDivider(Modifier.padding(horizontal = 16.dp))
                         Text(
-                            text = group,
+                            text = providerLabel(group),
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                             style = MaterialTheme.typography.titleMedium,
                             color = UsageColors.Ink,
