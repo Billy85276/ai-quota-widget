@@ -117,6 +117,31 @@ private fun ThemeCard() {
                 }
             }
         }
+        Spacer(Modifier.height(14.dp))
+        Text(stringResource(R.string.aiq_clock_format), style = MaterialTheme.typography.titleSmall, color = UsageColors.Ink)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(true to R.string.aiq_clock_24, false to R.string.aiq_clock_12).forEach { (is24, res) ->
+                val selected = prefs.clock24 == is24
+                val shape = RoundedCornerShape(12.dp)
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(shape)
+                        .border(if (selected) 3.dp else 1.dp, if (selected) UsageColors.Ink else UsageColors.Rule, shape)
+                        .selectable(selected = selected, role = Role.RadioButton) {
+                            scope.launch {
+                                store.setClock24(is24)
+                                TQuotaWidget().updateAll(context.applicationContext)
+                            }
+                        },
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                ) {
+                    Text(stringResource(res), style = MaterialTheme.typography.bodyMedium, color = UsageColors.Ink)
+                }
+            }
+        }
         Spacer(Modifier.height(10.dp))
         Text(stringResource(prefs.theme.nameRes), style = MaterialTheme.typography.bodyMedium, color = UsageColors.Ink)
         Spacer(Modifier.height(4.dp))

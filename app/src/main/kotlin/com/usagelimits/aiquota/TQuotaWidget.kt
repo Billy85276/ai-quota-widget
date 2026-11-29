@@ -248,8 +248,8 @@ private fun Header(frame: TQuotaFrame) {
     val status = when {
         frame.refreshing -> context.getString(R.string.aiq_refreshing)
         updated == null -> context.getString(R.string.aiq_never)
-        board.stale -> context.getString(R.string.aiq_update_failed, clockTime(updated, frame.nowMs))
-        else -> context.getString(R.string.aiq_updated, clockTime(updated, frame.nowMs))
+        board.stale -> context.getString(R.string.aiq_update_failed, clockTime(updated, frame.nowMs, frame.prefs.clock24))
+        else -> context.getString(R.string.aiq_updated, clockTime(updated, frame.nowMs, frame.prefs.clock24))
     }
     Row(GlanceModifier.fillMaxWidth().height(sized(26)), verticalAlignment = Alignment.CenterVertically) {
         Spacer(GlanceModifier.width(4.dp))
@@ -359,7 +359,7 @@ private fun ProviderCard(
                     val note = if (account.needsLogin) {
                         context.getString(R.string.aiq_login_again)
                     } else {
-                        resetNote(context, account.main, frame.nowMs)
+                        resetNote(context, account.main, frame.nowMs, frame.prefs.clock24)
                     }
                     Text(note, maxLines = 1, modifier = GlanceModifier.defaultWeight(), style = text(theme.muted, 9))
                     if (extras.isNotEmpty()) {
@@ -456,7 +456,7 @@ private fun Bar(
         if (wide && showReset) {
             val reset = when {
                 cell.state == CellState.DUE -> context.getString(R.string.aiq_due)
-                cell.resetAt != null && cell.resetAt > frame.nowMs -> clockTime(cell.resetAt, frame.nowMs)
+                cell.resetAt != null && cell.resetAt > frame.nowMs -> clockTime(cell.resetAt, frame.nowMs, frame.prefs.clock24)
                 else -> ""
             }
             Text(
@@ -529,21 +529,23 @@ private fun icon(provider: ProviderId): Int = when (provider) {
     else -> R.drawable.aiq_ic_antigravity
 }
 
-private fun resetNote(context: Context, pool: QuotaPool, nowMs: Long): String {
+private fun resetNote(context: Context, pool: QuotaPool, nowMs: Long, use24h: Boolean): String {
     if (pool.short.state == CellState.DUE || pool.long.state == CellState.DUE) {
         return context.getString(R.string.aiq_due)
     }
     val next = listOf(pool.short, pool.long).firstNotNullOfOrNull { cell -> cell.resetAt?.takeIf { it > nowMs } }
-    return next?.let { context.getString(R.string.aiq_resets_at, clockTime(it, nowMs)) }.orEmpty()
+    return next?.let { context.getString(R.string.aiq_resets_at, clockTime(it, nowMs, use24h)) }.orEmpty()
 }
 
-/** "14:50" today, "11/29 20:00" otherwise. */
-internal fun clockTime(at: Long, nowMs: Long): String {
+/** "14:50" today, "11/29 20:00" otherwise; the 12-hour form is "2:50pm" and "11/29 8:00pm". */
+internal fun clockTime(at: Long, nowMs: Long, use24h: Boolean = true): String {
     val then = Calendar.getInstance().apply { timeInMillis = at }
     val now = Calendar.getInstance().apply { timeInMillis = nowMs }
     val sameDay = then.get(Calendar.YEAR) == now.get(Calendar.YEAR) &&
         then.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)
-    return SimpleDateFormat(if (sameDay) "HH:mm" else "M/d HH:mm", Locale.US).format(Date(at))
+    val clock = if (use24h) "HH:mm" else "h:mma"
+    val text = SimpleDateFormat(if (sameDay) clock else "M/d $clock", Locale.US).format(Date(at))
+    return if (use24h) text else text.lowercase(Locale.US)
 }
 
 private fun text(color: Color, size: Int, weight: FontWeight = FontWeight.Normal, align: TextAlign? = null) =

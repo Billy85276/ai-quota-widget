@@ -21,6 +21,8 @@ data class WidgetPrefs(
     val expanded: Set<String> = emptySet(),
     /** Size of the "5h" / week labels: 0 small, 1 medium (default), 2 large. */
     val labelSize: Int = 1,
+    /** 24-hour clock (default) or 12-hour with am/pm for every time the widget shows. */
+    val clock24: Boolean = true,
 ) {
     val labelSp: Int get() = intArrayOf(10, 12, 14)[labelSize.coerceIn(0, 2)]
     val labelWidthDp: Int get() = intArrayOf(20, 24, 28)[labelSize.coerceIn(0, 2)]
@@ -45,6 +47,8 @@ class AiQuotaPrefs(private val context: Context) {
 
     suspend fun setLabelSize(size: Int) = edit { it[LABEL_SIZE] = size.coerceIn(0, 2) }
 
+    suspend fun setClock24(value: Boolean) = edit { it[CLOCK_24] = value }
+
     suspend fun setTheme(theme: WidgetTheme) = edit { it[THEME] = theme.id }
 
     suspend fun setPrimary(provider: ProviderId, accountId: String) =
@@ -66,6 +70,7 @@ class AiQuotaPrefs(private val context: Context) {
         }.toMap(),
         expanded = stored[EXPANDED].orEmpty(),
         labelSize = stored[LABEL_SIZE] ?: 1,
+        clock24 = stored[CLOCK_24] ?: true,
     )
 
     private fun primaryKey(provider: ProviderId) = stringPreferencesKey("primary_${provider.id}")
@@ -74,6 +79,7 @@ class AiQuotaPrefs(private val context: Context) {
         val THEME = stringPreferencesKey("theme")
         val REFRESH_REQUESTED = longPreferencesKey("refresh_requested_at")
         val LABEL_SIZE = androidx.datastore.preferences.core.intPreferencesKey("label_size")
+        val CLOCK_24 = androidx.datastore.preferences.core.booleanPreferencesKey("clock_24")
         val EXPANDED = stringSetPreferencesKey("expanded")
     }
 }

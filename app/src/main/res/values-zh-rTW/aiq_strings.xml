@@ -57,4 +57,7 @@
     <string name="aiq_label_small">小</string>
     <string name="aiq_label_medium">中</string>
     <string name="aiq_label_large">大</string>
+    <string name="aiq_clock_format">時間格式</string>
+    <string name="aiq_clock_24">24 小時制</string>
+    <string name="aiq_clock_12">12 小時制</string>
 </resources>

@@ -57,4 +57,7 @@
     <string name="aiq_label_small">Small</string>
     <string name="aiq_label_medium">Medium</string>
     <string name="aiq_label_large">Large</string>
+    <string name="aiq_clock_format">Time format</string>
+    <string name="aiq_clock_24">24-hour</string>
+    <string name="aiq_clock_12">12-hour (am/pm)</string>
 </resources>
