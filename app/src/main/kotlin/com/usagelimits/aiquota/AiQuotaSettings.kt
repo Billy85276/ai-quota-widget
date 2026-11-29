@@ -32,6 +32,7 @@ import androidx.glance.appwidget.updateAll
 import com.usagelimits.BuildConfig
 import com.usagelimits.R
 import com.usagelimits.aiquota.update.UpdateController
+import com.usagelimits.aiquota.update.UpdatePrefs
 import com.usagelimits.aiquota.update.UpdateState
 import com.usagelimits.aiquota.update.UpdateStatusText
 import com.usagelimits.ui.components.OutlineButton
@@ -152,6 +153,18 @@ private fun VersionCard() {
             )
         } else {
             OutlineButton(stringResource(R.string.aiq_check_update), { UpdateController.check(manual = true) })
+        }
+        Spacer(Modifier.height(8.dp))
+        var auto by remember { androidx.compose.runtime.mutableStateOf(UpdatePrefs.autoInstall(context)) }
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.aiq_update_auto), style = MaterialTheme.typography.bodyLarge, color = UsageColors.Ink)
+                Text(stringResource(R.string.aiq_update_auto_hint), style = MaterialTheme.typography.bodySmall, color = UsageColors.Muted)
+            }
+            androidx.compose.material3.Switch(
+                checked = auto,
+                onCheckedChange = { auto = it; UpdatePrefs.setAutoInstall(context, it) },
+            )
         }
         // The way out that does not depend on the in-app updater working.
         TextAction(

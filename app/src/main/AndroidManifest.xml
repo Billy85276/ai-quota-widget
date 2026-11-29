@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- In-app update: the person still confirms every install in the system dialog. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Android 12+: lets an app that installed itself last update itself without a confirmation screen. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!--
       Adaptive by default: resizeable so the app is a first-class citizen in split-screen,
@@ -155,6 +157,9 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/aiq_widget_info" />
         </receiver>
+
+        <!-- Hears back from the system installer about an update session. -->
+        <receiver android:name=".aiquota.update.UpdateInstallReceiver" android:exported="false" />
 
         <!-- Hands the downloaded update to the system installer; only the update folder is shared. -->
         <provider

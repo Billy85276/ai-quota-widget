@@ -23,14 +23,28 @@ import com.usagelimits.UsageLimitsActivity
 import java.util.concurrent.TimeUnit
 
 /**
- * 不用打開 App 也會知道有新版：每 6 小時在背景讀一次 `update.json`，
- * 有新版就發一則通知（同一版只通知一次），點了打開 App，App 內再走原本的「立即更新」。
+ * Finds out about a new build without the app being opened: every 6 hours it reads `update.json`.
+ *
+ * A new build is downloaded and checked right away, so the tap on "Update now" later has nothing
+ * left to wait for. If this app installed itself last and automatic install is on, the build is
+ * handed to the system installer too, which on Android 12+ needs no confirmation. Otherwise one
+ * notification per build says an update is ready.
  */
 class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val result = Updater(BuildConfig.UPDATE_MANIFEST_URL, BuildConfig.VERSION_CODE.toLong()).check()
-        if (result is CheckResult.Available) notifyOnce(applicationContext, result.info)
+        val context = applicationContext
+        val updater = Updater(BuildConfig.UPDATE_MANIFEST_URL, BuildConfig.VERSION_CODE.toLong())
+        val info = (updater.check() as? CheckResult.Available)?.info ?: return Result.success()
+        val file = runCatching { updater.download(info, Updater.updateDirectory(context)) {} }.getOrNull()
+
+        val canAutoInstall = file != null && UpdatePrefs.autoInstall(context) && Updater.canInstall(context) &&
+            UpdateInstaller.installedBySelf(context) && UpdatePrefs.autoTried(context) < info.versionCode
+        if (canAutoInstall && file != null) {
+            UpdatePrefs.setAutoTried(context, info.versionCode)
+            if (runCatching { UpdateInstaller.installWithSession(context, file) }.isSuccess) return Result.success()
+        }
+        notifyOnce(context, info)
         return Result.success()
     }
 
@@ -49,30 +63,40 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
         }
 
+        fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
+            context, NOTIFICATION_ID, Intent(context, UsageLimitsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        /** One notification per build, however many times the check runs. */
         fun notifyOnce(context: Context, info: UpdateInfo) {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (prefs.getLong(KEY_NOTIFIED, 0L) >= info.versionCode) return
+            val text = info.notes.ifBlank { context.getString(R.string.aiq_update_notify_body) }
+            if (post(context, context.getString(R.string.aiq_update_notify_title, info.versionName), text, openApp(context))) {
+                prefs.edit().putLong(KEY_NOTIFIED, info.versionCode).apply()
+            }
+        }
+
+        /** Shows one update notification; false when the person has not allowed notifications. */
+        fun post(context: Context, title: String, text: String, open: PendingIntent): Boolean {
             if (Build.VERSION.SDK_INT >= 33 &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) return
-            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            ) return false
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return false
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, context.getString(R.string.aiq_update_channel), NotificationManager.IMPORTANCE_DEFAULT),
             )
-            val open = PendingIntent.getActivity(
-                context, NOTIFICATION_ID, Intent(context, UsageLimitsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(context.getString(R.string.aiq_update_notify_title, info.versionName))
-                .setContentText(info.notes.ifBlank { context.getString(R.string.aiq_update_notify_body) })
-                .setStyle(NotificationCompat.BigTextStyle().bigText(info.notes.ifBlank { context.getString(R.string.aiq_update_notify_body) }))
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build()
             manager.notify(NOTIFICATION_ID, notification)
-            prefs.edit().putLong(KEY_NOTIFIED, info.versionCode).apply()
+            return true
         }
     }
 }

@@ -27,6 +27,11 @@
     <string name="aiq_update_channel">App updates</string>
     <string name="aiq_update_notify_title">AI Quota %1$s is available</string>
     <string name="aiq_update_notify_body">Tap to open the app, then choose Update now.</string>
+    <string name="aiq_update_auto">Install updates automatically</string>
+    <string name="aiq_update_auto_hint">New builds are downloaded in the background; on Android 12+ later updates need no confirmation after the first one.</string>
+    <string name="aiq_update_confirm_title">AI Quota update is ready</string>
+    <string name="aiq_update_confirm_body">Tap to finish installing.</string>
+    <string name="aiq_update_install_failed">AI Quota update failed</string>
     <string name="aiq_checking">Checking…</string>
     <string name="aiq_up_to_date">You have the latest version</string>
     <string name="aiq_check_failed">Could not check: %1$s</string>

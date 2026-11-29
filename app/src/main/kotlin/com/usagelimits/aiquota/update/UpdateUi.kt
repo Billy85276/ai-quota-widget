@@ -86,7 +86,7 @@ object UpdateController {
                     Updater.openInstallPermission(app)
                 } else {
                     mutable.value = UpdateState.Available(info)
-                    Updater.install(app, file)
+                    UpdateInstaller.install(app, file)
                 }
             } catch (e: CancellationException) {
                 throw e
