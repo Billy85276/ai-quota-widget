@@ -1,0 +1,12 @@
+[
+  {"index": 0, "code": "arctic", "name": "晨霧冰藍", "tone": "light", "dark": false},
+  {"index": 1, "code": "sakura", "name": "櫻花蜜桃", "tone": "light", "dark": false},
+  {"index": 2, "code": "mint", "name": "薄荷青檸", "tone": "light", "dark": false},
+  {"index": 3, "code": "lavender", "name": "極光薰衣草", "tone": "light", "dark": false},
+  {"index": 4, "code": "amber", "name": "香檳暖陽", "tone": "light", "dark": false},
+  {"index": 5, "code": "aurora", "name": "深海極光", "tone": "dark", "dark": true},
+  {"index": 6, "code": "cyber", "name": "賽博紫霓", "tone": "dark", "dark": true},
+  {"index": 7, "code": "obsidian", "name": "曜石熔岩", "tone": "dark", "dark": true},
+  {"index": 8, "code": "emerald", "name": "翡翠夜森", "tone": "dark", "dark": true},
+  {"index": 9, "code": "slate", "name": "星夜鈦灰", "tone": "dark", "dark": true}
+]
