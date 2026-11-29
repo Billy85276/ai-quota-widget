@@ -1,6 +1,6 @@
 // Windows 桌面版：系統匣圖示 + 小面板。畫面與瀏覽器版共用（由本機伺服器提供）。
 "use strict";
-const { app, BrowserWindow, Tray, Menu, shell, screen, nativeImage, dialog, ipcMain } = require("electron");
+const { app, BrowserWindow, Tray, Menu, shell, screen, nativeImage, dialog, ipcMain, safeStorage } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { createService, startServer, PORT } = require("./server");
@@ -156,7 +156,7 @@ else {
   app.whenReady().then(async () => {
     app.setAppUserModelId("app.aiquota.desktop");
     loadTraySettings();
-    service = createService(app.getPath("userData"), showInTray);
+    service = createService(app.getPath("userData"), showInTray, { safeStorage, openExternal: (url) => shell.openExternal(url) });
     try { await startServer(service, webDir); }
     catch (error) {
       dialog.showErrorBox("AI 額度無法啟動", `本機連接埠 ${PORT} 被占用。\n${error.message}`);

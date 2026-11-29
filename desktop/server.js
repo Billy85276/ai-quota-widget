@@ -5,6 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const readers = require("./readers");
+const { createAntigravity } = require("./antigravity");
 
 const PORT = 47831;
 const SITE = "https://ai-quota-widget-livid.vercel.app";
@@ -19,20 +20,31 @@ function createStore(dataDir) {
   return { load, save };
 }
 
-function createService(dataDir, onUpdate = () => {}) {
+// options：safeStorage（Electron 的加密儲存）、openExternal（開預設瀏覽器）；其餘僅供測試注入。
+function createService(dataDir, onUpdate = () => {}, options = {}) {
   const store = createStore(dataDir);
+  const agy = options.antigravity || createAntigravity({ dir: path.join(dataDir, "agy-oauth"), safeStorage: options.safeStorage, openExternal: options.openExternal, ...options.antigravityOptions });
+  const hasAgy = options.hasAgy || readers.hasAgy;
+  let loginSeq = 0;
   const last = new Map();
   let running = null, readAt = 0;
 
   const placeholder = (a) => last.get(a.id) || { id: a.id, vendor: a.vendor, name: { claude: "Claude", codex: "Codex", antigravity: "Antigravity" }[a.vendor], short: { used: null, resetAt: null }, long: { used: null, resetAt: null }, longKind: "week", pools: [], fetchedAt: null };
 
+  // Antigravity 的讀取順序：有 OAuth 登入就走 OAuth；沒有但電腦有 agy 就沿用 CLI；都沒有就請使用者登入。
+  async function readAntigravity(account) {
+    if (agy.has(account.id)) return agy.readQuota(account.id);
+    if (hasAgy()) return readers.read.antigravity(account.dir);
+    throw Object.assign(new Error("尚未登入 Antigravity：請在面板按『登入』"), { needLogin: true });
+  }
+
   async function readOne(account) {
     try {
-      const quota = await readers.read[account.vendor](account.dir);
+      const quota = account.vendor === "antigravity" ? await readAntigravity(account) : await readers.read[account.vendor](account.dir);
       last.set(account.id, { id: account.id, vendor: account.vendor, ...quota, fetchedAt: Date.now() });
     } catch (error) {
-      // 失敗時保留上次的數字，只標示錯誤；沒讀到的欄位不當成 0。
-      last.set(account.id, { ...placeholder(account), error: error.message });
+      // 失敗時保留上次的數字，只標示錯誤；沒讀到的欄位不當成 0。needLogin 讓畫面顯示「登入」按鈕。
+      last.set(account.id, { ...placeholder(account), error: error.message, needLogin: Boolean(error.needLogin) });
     }
   }
 
@@ -45,13 +57,45 @@ function createService(dataDir, onUpdate = () => {}) {
   }
   const snapshot = () => ({ accounts: store.load().map(placeholder), updatedAt: readAt });
 
+  // 登入完成後立刻重讀；若剛好有一輪讀取在跑，等它結束再讀一次，免得被舊結果蓋掉。
+  const refreshNow = () => { readAt = 0; return running ? running.then(() => quota(true)) : quota(true); };
+
+  // Antigravity 登入：本機接 Google OAuth 回呼，成功後把更新權杖加密存起來。
+  async function addAntigravity(list) {
+    const known = list.filter((a) => a.vendor === "antigravity");
+    // 優先重用「需要登入」的帳號（失效、登入失敗），或沒有任何讀取方式的空帳號，避免留下一堆殘骸。
+    const reuse = known.find((a) => last.get(a.id)?.needLogin || (!agy.has(a.id) && !hasAgy()));
+    const id = reuse ? reuse.id : known.length ? `antigravity-${crypto.randomBytes(3).toString("hex")}` : "antigravity";
+    const mine = ++loginSeq;
+    let login;
+    try { login = await agy.beginLogin(); }
+    catch (error) { return { message: `無法開始登入：${error.message}` }; }
+    if (!reuse) store.save(store.load().concat({ id, vendor: "antigravity", dir: null }));
+    last.set(id, { ...placeholder({ id, vendor: "antigravity" }), error: "等待你在瀏覽器完成 Google 授權…", needLogin: true });
+    login.done.then(async (record) => {
+      if (!store.load().some((a) => a.id === id)) return;
+      agy.save(id, record);
+      last.delete(id);
+      await refreshNow();
+    }).catch((error) => {
+      if (mine !== loginSeq || !store.load().some((a) => a.id === id)) return;
+      last.set(id, { ...placeholder({ id, vendor: "antigravity" }), error: `登入失敗：${error.message}`, needLogin: true });
+      onUpdate(snapshot());
+    });
+    onUpdate(snapshot());
+    return { message: "已用預設瀏覽器開啟 Google 授權頁。在瀏覽器按同意後，這個面板會自動完成登入（最多等 5 分鐘）；看不到結果可按重新整理。" };
+  }
+
   function change(body) {
     const list = store.load();
     if (body.op === "remove") {
       store.save(list.filter((a) => a.id !== body.id));
       last.delete(body.id);
+      // 連同加密的登入資料一起刪掉。
+      if (list.some((a) => a.id === body.id && a.vendor === "antigravity")) agy.remove(body.id);
       return { message: "已移除" };
     }
+    if (body.op === "add" && body.vendor === "antigravity") return addAntigravity(list);
     if (body.op === "add" && ["claude", "codex", "antigravity"].includes(body.vendor)) {
       // 該服務還沒有任何帳號：沿用這台電腦原本的 CLI 登入；否則開新資料夾另外登入。
       const first = !list.some((a) => a.vendor === body.vendor);
@@ -98,7 +142,7 @@ function startServer(service, webDir, port = PORT) {
           if (!own || req.headers["x-aiq"] !== "1") return json(403, { error: "forbidden" });
           let raw = "";
           for await (const chunk of req) { raw += chunk; if (raw.length > 4096) return json(413, { error: "too large" }); }
-          return json(200, service.change(JSON.parse(raw)));
+          return json(200, await service.change(JSON.parse(raw)));
         }
         return json(404, { error: "not found" });
       }

@@ -87,7 +87,8 @@ function card(vendor, wide) {
   const next = [main.short, main.long].map((c) => c.resetAt).find((t) => t > Date.now());
   const foot = wide ? "" : `<div class="foot"><span class="rs">${next ? "重置 " + clock(next) : ""}</span>${chip}</div>`;
   const subs = open ? extras.map((x) => `<div class="sub"${x.id ? ` data-primary="${vendor}:${x.id}" title="點一下設為主帳號"` : ""}><div class="item"><span class="mail">${esc(x.label)}</span>${x.plan}</div>${bars(x.pool, x.row, wide)}${x.row.error && x.id ? `<div class="err">${esc(x.row.error)}</div>` : ""}</div>`).join("") : "";
-  return `<div class="card">${head(main, wide ? chip : "")}${bars(main, main, wide)}${main.error ? `<div class="err">${esc(main.error)}</div>` : ""}${foot}${subs}</div>`;
+  const loginBtn = main.needLogin && backend.kind === "local" ? `<button class="login" data-add="${vendor}">登入</button>` : "";
+  return `<div class="card">${head(main, wide ? chip : "")}${bars(main, main, wide)}${main.error ? `<div class="err">${esc(main.error)}</div>` : ""}${loginBtn}${foot}${subs}</div>`;
 }
 
 function applyTheme(index) {

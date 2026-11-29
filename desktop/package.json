@@ -26,6 +26,7 @@
       "preload.js",
       "server.js",
       "readers.js",
+      "antigravity.js",
       "trayicon.js",
       "logos.js",
       "assets/**",

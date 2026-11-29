@@ -22,7 +22,7 @@ function findExe(name) {
   let found = [];
   try { found = execFileSync("where.exe", [name], { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }).split(/\r?\n/); } catch { /* 不在 PATH */ }
   const hit = [...found, ...extra].find((p) => p && /\.(exe|cmd|bat)$/i.test(p) && fs.existsSync(p));
-  if (!hit) throw new Error(name === "agy" ? "這台電腦沒有安裝 Antigravity CLI（agy）。可改用手機版直接登入，或裝好官方 CLI 並登入後按重新整理" : `這台電腦找不到 ${name} 指令，請先安裝官方 CLI`);
+  if (!hit) throw Object.assign(new Error(name === "agy" ? "尚未登入 Antigravity：請在面板按『登入』" : `這台電腦找不到 ${name} 指令，請先安裝官方 CLI`), name === "agy" ? { needLogin: true } : {});
   return hit;
 }
 
@@ -167,8 +167,13 @@ async function readAntigravity(dir) {
     try { email = agyEmail(fs.readFileSync(logFile, "utf8")); } catch { /* 沒有紀錄檔就不顯示信箱 */ }
   } finally { fs.rmSync(logFile, { force: true }); }
   let data;
-  try { data = JSON.parse(reply.out).command.data; } catch { throw new Error(/auth|log ?in/i.test(reply.out + reply.err) ? "Antigravity CLI 尚未登入" : "Antigravity CLI 沒有回傳額度"); }
+  try { data = JSON.parse(reply.out).command.data; } catch { throw Object.assign(new Error(/auth|log ?in/i.test(reply.out + reply.err) ? "尚未登入 Antigravity：請在面板按『登入』" : "Antigravity CLI 沒有回傳額度"), /auth|log ?in/i.test(reply.out + reply.err) ? { needLogin: true } : {}); }
   return { ...parseAgy(data), email: mask(email) };
+}
+
+// 這台電腦有沒有 agy 指令（沒有 OAuth 登入時的備援讀取路徑）。
+function hasAgy() {
+  try { findExe("agy"); return true; } catch { return false; }
 }
 
 // 登入開在看得到的終端機視窗：瀏覽器授權由官方工具帶起。
@@ -180,4 +185,4 @@ function openLogin(vendor, dir) {
   spawn(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", `start "AI Quota ${vendor} login" cmd /k "${command}"`], { env, cwd: workDir(), windowsVerbatimArguments: true, detached: true, stdio: "ignore" }).unref();
 }
 
-module.exports = { read: { claude: readClaude, codex: readCodex, antigravity: readAntigravity }, openLogin, parseClaudeUsage, parseReset, parseAgy, agyEmail };
+module.exports = { read: { claude: readClaude, codex: readCodex, antigravity: readAntigravity }, openLogin, hasAgy, mask, parseClaudeUsage, parseReset, parseAgy, agyEmail };
