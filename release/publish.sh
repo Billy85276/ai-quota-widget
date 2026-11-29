@@ -2,6 +2,7 @@
 # Publish the newest successful cloud build to the public download page.
 # Usage: bash release/publish.sh "這版改了什麼"
 # Needs: gh (logged in), vercel (logged in). Only publish when users should update.
+# BUILD_BRANCH=<branch> picks builds from another branch (default main).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -16,7 +17,7 @@ APP_PATHS=(app gradle shared third_party build.gradle.kts settings.gradle.kts gr
 RUN=""
 while read -r id sha; do
   if git diff --quiet "$sha" HEAD -- "${APP_PATHS[@]}" 2>/dev/null; then RUN="$id"; break; fi
-done < <(gh run list -R "$REPO" --workflow build.yml --branch main --status success -L 20 \
+done < <(gh run list -R "$REPO" --workflow build.yml --branch "${BUILD_BRANCH:-main}" --status success -L 20 \
   --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"')
 git diff --quiet HEAD -- "${APP_PATHS[@]}" || { echo "App 程式有尚未提交的變更；先提交、推送並等打包完成。" >&2; exit 1; }
 [ -n "$RUN" ] || { echo "找不到與目前 App 程式相符的成功打包；先推送並等打包完成。" >&2; exit 1; }
