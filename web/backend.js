@@ -220,17 +220,26 @@ const webBackend = {
 };
 
 // ---------- demo ----------
-// 網址加 ?demo=1：不用登入就能看畫面長怎樣。數字是假的，不讀也不寫任何登入資料。
-const DEMO = !IS_LOCAL && new URLSearchParams(location.search).has("demo");
+// 示範資料：數字是假的，不讀也不寫任何登入資料。
+// 首次到訪預設顯示示範；網頁上的開關會記住選擇；網址 ?demo=1／?demo=0 可強制指定；已經登入過自己帳號的人預設看自己的。
+const DEMO = (() => {
+  if (IS_LOCAL) return false;
+  const param = new URLSearchParams(location.search).get("demo");
+  if (param === "1") return true;
+  if (param === "0") return false;
+  const chosen = store.get("demoOn", null);
+  return chosen === null ? saved().length === 0 : Boolean(chosen);
+})();
 function demoRows() {
   const now = Date.now(), hour = 3600e3;
   const row = (id, vendor, name, plan, email, short, long, pools = []) => ({ id, vendor, name, plan, email, short: cell(short, now + 2.4 * hour), long: cell(long, now + 71 * hour), longKind: "week", pools, fetchedAt: now });
   return [
     row("demo-claude-1", "claude", "Claude", "Max", "d***@example.com", 42, 63),
-    row("demo-claude-2", "claude", "Claude", "Pro", "w***@example.com", 11, 28),
     row("demo-codex-1", "codex", "Codex", "Plus", "d***@example.com", 18, 37),
-    row("demo-agy-1", "antigravity", "Antigravity", "", "d***@example.com", 9, 22,
-      [{ label: "Claude and GPT models", short: cell(31, now + 4 * hour), long: cell(55, now + 120 * hour), longKind: "week" }]),
+    row("demo-codex-2", "codex", "Codex", "Pro", "w***@example.com", 64, 81),
+    row("demo-agy-1", "antigravity", "Antigravity", "Pro", "d***@example.com", 9, 22,
+      [{ label: "Claude 與 GPT 模型", short: cell(31, now + 4 * hour), long: cell(55, now + 120 * hour), longKind: "week" }]),
+    row("demo-agy-2", "antigravity", "Antigravity", "", "w***@example.com", 47, 38),
   ];
 }
 const demoBackend = {

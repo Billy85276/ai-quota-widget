@@ -9,10 +9,14 @@ const ICONS = {
   closeBtn: '<path d="M6 6l12 12M18 6 6 18"/>',
 };
 const el = (id) => document.getElementById(id);
+// Antigravity 回傳的額度群組名稱是英文：能翻的翻成中文（Claude and GPT models → Claude 與 GPT 模型）。
+const zhPool = (label) => String(label ?? "").replace(/\bmodels?\b/gi, "模型").replace(/\s+and\s+/gi, " 與 ").replace(/\s+/g, " ").trim();
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const prefs = { theme: 5, mode: "已用", every: 5, clock: "24", primary: {}, open: {}, ...store.get("prefs", {}) };
 const savePrefs = () => store.set("prefs", prefs);
 const desktop = window.aiqDesktop || null;
+let trayCfg = null; // 桌面版的系統匣圖示設定（只有桌面版面板才有）
+if (desktop?.getTray) desktop.getTray().then((cfg) => { trayCfg = cfg; renderPanels(); }).catch(() => {});
 let accounts = [];
 let quota = { accounts: [], updatedAt: null };
 let busy = false;
@@ -25,7 +29,20 @@ if (new URLSearchParams(location.search).get("view") === "popup") root.classList
 if (desktop) root.classList.add("desktop");
 if (backend.kind === "local") document.querySelectorAll("[data-remote]").forEach((a) => { a.href = "https://ai-quota-widget-livid.vercel.app/" + a.getAttribute("href"); a.target = "_blank"; });
 for (const [id, path] of Object.entries(ICONS)) el(id).innerHTML = `<svg viewBox="0 0 24 24">${path}</svg>`;
-if (backend.kind === "demo") el("demoBar").hidden = false;
+if (backend.kind === "demo") {
+  el("demoBar").hidden = false;
+  // 示範預設把多帳號展開，一進來就看到兩個 Codex、兩個 Antigravity。
+  for (const vendor of ["codex", "antigravity"]) if (!(vendor in prefs.open)) prefs.open[vendor] = true;
+}
+// 網頁版的「顯示示範資料」開關（桌面版沒有）。
+if (backend.kind !== "local") {
+  el("demoSwitchBox").hidden = false;
+  el("demoSwitch").checked = backend.kind === "demo";
+  el("demoSwitch").addEventListener("change", (event) => {
+    store.set("demoOn", event.target.checked);
+    location.href = location.pathname;
+  });
+}
 
 const clock = (at) => {
   const d = new Date(at), now = new Date(), pad = (n) => String(n).padStart(2, "0");
@@ -60,7 +77,7 @@ function card(vendor, wide) {
     const viaDesktop = vendor === "antigravity" && backend.kind === "web";
     return `<div class="card">${head(null)}<div class="err">${viaDesktop ? "需要同一台電腦開著桌面版" : "尚未登入"}</div><button class="login" data-add="${vendor}">${viaDesktop ? "連接桌面版" : "登入"}</button></div>`;
   }
-  const extras = list.slice(1).map((a) => ({ label: a.email || meta.label, plan: planBadge(a), row: a, pool: a, id: a.id })).concat((main.pools || []).map((p) => ({ label: p.label, plan: "", row: main, pool: p })));
+  const extras = list.slice(1).map((a) => ({ label: a.email || meta.label, plan: planBadge(a), row: a, pool: a, id: a.id })).concat((main.pools || []).map((p) => ({ label: zhPool(p.label), plan: "", row: main, pool: p })));
   const open = prefs.open[vendor];
   const chip = extras.length ? `<button class="more" data-open="${vendor}">${open ? "收合" : "+" + extras.length}</button>` : "";
   const next = [main.short, main.long].map((c) => c.resetAt).find((t) => t > Date.now());
@@ -94,8 +111,15 @@ function renderPanels() {
   if (panel === "settingsPanel") {
     const seg = (key, options, text = (o) => o) => `<div class="seg">${options.map((o) => `<button class="${prefs[key] === o ? "on" : ""}" data-pref="${key}" data-value="${o}">${text(o)}</button>`).join("")}</div>`;
     el("settingsPanel").innerHTML = `<h2>設定</h2><div class="row">百分比顯示${seg("mode", ["已用", "剩餘"])}</div><div class="row">自動更新${seg("every", [5, 15, 30, 60], (m) => m + " 分")}</div><div class="row">時間格式${seg("clock", ["24", "12"], (o) => o + " 小時")}</div>` +
-      (backend.kind === "web" ? `<div class="row">帳號備份<div class="seg"><button id="export">匯出</button><button id="import">匯入</button></div></div>` : "");
+      (trayCfg ? trayRows() : "") + (backend.kind === "web" ? `<div class="row">帳號備份<div class="seg"><button id="export">匯出</button><button id="import">匯入</button></div></div>` : "");
   }
+}
+
+// 桌面版專用：系統匣圖示上的三家小圖要不要顯示、放上緣或下緣、多大。
+function trayRows() {
+  const seg = (key, options) => `<div class="seg">${options.map(([value, text]) => `<button class="${trayCfg[key] === value ? "on" : ""}" data-tray="${key}:${value}">${text}</button>`).join("")}</div>`;
+  return `<div class="row">系統匣小圖${seg("logoPosition", [["off", "不顯示"], ["top", "上緣"], ["bottom", "下緣"]])}</div>` +
+    (trayCfg.logoPosition === "off" ? "" : `<div class="row">小圖大小${seg("logoSize", [["small", "小"], ["medium", "中"], ["large", "大"]])}</div>`);
 }
 
 function render() {
@@ -135,7 +159,8 @@ function dialog(html) {
 }
 
 function demoNotice() {
-  dialog(`<h3>這是示範</h3><p>示範畫面的數字是假的，不能登入。要看自己的額度，回到首頁登入；或安裝手機版／桌面版。</p><div class="actions"><button data-close>繼續看示範</button><a class="btn primary" href="./">回首頁登入</a><a class="btn" href="guide.html">看教學</a></div>`);
+  dialog(`<h3>這是示範資料</h3><p>示範畫面的數字是假的，不能登入。要看自己的額度，請關掉上方的「顯示示範資料」開關再登入；或安裝手機版／桌面版。</p><div class="actions"><button data-close>繼續看示範</button><button id="leaveDemo" class="primary">關閉示範並登入</button><a class="btn" href="guide.html">看教學</a></div>`);
+  el("dialog").querySelector("#leaveDemo").addEventListener("click", () => { store.set("demoOn", false); location.href = location.pathname; });
 }
 
 async function add(vendor) {
@@ -223,6 +248,11 @@ document.addEventListener("click", async (event) => {
     await backend.remove(d.remove);
     accounts = await backend.accounts();
     return load(true);
+  }
+  if (d.tray && desktop?.setTray) {
+    const [key, value] = d.tray.split(":");
+    trayCfg = await desktop.setTray({ [key]: value });
+    return renderPanels();
   }
   if (d.pref) { prefs[d.pref] = d.pref === "every" ? Number(d.value) : d.value; schedule(); }
   else if (d.theme) { prefs.theme = Number(d.theme); panel = null; applyTheme(prefs.theme); }

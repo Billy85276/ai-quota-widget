@@ -11,6 +11,13 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<div class="page">
+<section class="hero full-only" id="hero">
+  <h1>AI 額度</h1>
+  <p class="lede">一眼看完 Claude、Codex、Antigravity 的 5 小時與每週額度，支援多個帳號。</p>
+  <label class="switch" id="demoSwitchBox" hidden><input type="checkbox" id="demoSwitch"><i></i><span>顯示示範資料</span><small>關掉＝空白，可登入自己的帳號</small></label>
+</section>
+<div class="stage">
 <main id="shell">
   <header class="head">
     <span class="dot" id="dot"></span><b>AI 額度</b><span class="time" id="status"></span>
@@ -21,7 +28,7 @@
     <button class="ib desktop-only" id="pinBtn" title="固定視窗（點其他地方也不收起）" aria-label="固定視窗"></button>
     <button class="ib desktop-only" id="closeBtn" title="收進系統匣" aria-label="收進系統匣"></button>
   </header>
-  <p class="warn demo-bar" id="demoBar" hidden>示範模式：數字是假的，只是讓你看畫面。<a href="./">離開示範</a></p>
+  <p class="warn demo-bar" id="demoBar" hidden>示範資料，數字是假的。關掉上方開關可登入自己的帳號。</p>
   <section class="drawer" id="themeMenu" hidden></section>
   <p class="warn" id="notice" hidden></p>
   <div id="cards"></div>
@@ -32,22 +39,23 @@
   <h2>拿到之後怎麼用？選一種</h2>
   <div class="choice">
     <h3>手機（Android）<span class="tag">最方便</span></h3>
-    <p>桌面小工具＋App，三家都能看。登入跟平常「用帳號登入」一樣：按新增帳號 → 在瀏覽器按授權 → 自動回到 App，<b>不用複製任何代碼或金鑰</b>。之後有新版會自動通知、自動更新。</p>
+    <p>桌面小工具加 App，三家都能看。登入跟平常「用帳號登入」一樣：按新增帳號，在瀏覽器按授權，就自動回到 App，<b>不用複製任何代碼或金鑰</b>。有新版會自動通知並更新。</p>
     <a class="btn" href="ai-quota.apk" data-remote>下載 Android 安裝檔</a>
   </div>
   <div class="choice">
     <h3>Windows 電腦</h3>
-    <p>一個 .exe，下載後點兩下就安裝並啟動（不用管理員權限），常駐在右下角系統匣，不用另外登入：直接沿用電腦上官方指令工具（Claude Code、Codex CLI、Antigravity CLI）的登入。所以電腦要先裝好並登入過你想看的那幾家。</p>
+    <p>下載一個 .exe，點兩下就會安裝並啟動，不需要管理員權限，之後常駐在右下角系統匣。它直接沿用電腦上官方指令工具（Claude Code、Codex CLI、Antigravity CLI）的登入，所以要先裝好並登入過想看的那幾家。</p>
     <a class="btn" href="desktop/AI-Quota-Setup.exe" data-remote>下載 Windows 安裝檔（.exe）</a>
   </div>
   <div class="choice">
     <h3>網頁（就是這一頁）</h3>
-    <p>任何瀏覽器都能用，不用安裝。能看 Claude 和 Codex；Antigravity 需要同一台電腦開著桌面版。登入比手機版麻煩一點（Claude 要貼一串代碼、Codex 要輸入裝置代碼）。<b>網頁版的登入資料只存在這個瀏覽器，和手機版、桌面版完全分開，不會互通。</b></p>
-    <a class="btn" href="?demo=1" data-remote>先看示範（不用登入）</a>
+    <p>任何瀏覽器都能用，不用安裝。可以看 Claude 和 Codex；Antigravity 需要同一台電腦開著桌面版。登入比手機版麻煩一點：Claude 要貼一串代碼，Codex 要輸入裝置代碼。<b>網頁版的登入資料只存在這個瀏覽器，和手機版、桌面版完全分開，不會互通。</b></p>
   </div>
-  <a class="btn guide" href="guide.html" data-remote>完整使用教學（安裝、登入、更新、疑難排解）</a>
-  <p>非官方工具。Android 與 Windows 版直接連各服務，沒有作者的伺服器、沒有資料庫；網頁版查詢時會經過本站的轉送程式送到各服務，程式碼不儲存任何內容，但你的權杖會經過這台站台。各服務條款不一定允許第三方讀取額度，使用風險自行評估。授權 AGPL-3.0-or-later；Android 版改自 ZepiGit 的 Usage Limits（MIT）。</p>
+  <a class="btn guide" href="guide.html" data-remote>完整使用教學：安裝、登入、更新、疑難排解</a>
+  <p class="fine">非官方工具。Android 與 Windows 版直接連各服務，沒有作者的伺服器，也沒有資料庫；網頁版查詢時會經過本站的轉送程式送到各服務，程式碼不儲存任何內容，但你的權杖會經過這台站台。各服務條款不一定允許第三方讀取額度，使用風險請自行評估。授權 AGPL-3.0-or-later；Android 版改自 ZepiGit 的 Usage Limits（MIT）。</p>
 </section>
+</div>
+</div>
 <input type="file" id="file" accept="application/json" hidden>
 <dialog id="dialog"></dialog>
 <script src="themes.js"></script>

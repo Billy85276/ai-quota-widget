@@ -52,3 +52,27 @@ test("讀不到的長條是灰色矮條，四周透明", () => {
   assert.ok(Math.abs(base[0] - 148) < 8 && base[3] === 255);
   assert.equal(pixel(rgba, size, 0, 0)[3], 0);
 });
+
+test("小圖放上緣或下緣：長條讓位、小圖有顏色、去背處透明", () => {
+  const size = 32;
+  const alphaAt = (rgba, x, y) => rgba[(y * size + x) * 4 + 3];
+  const top = pixels(size, [50, 50, 50], { logoPosition: "top", logoSize: "large" });
+  const bottom = pixels(size, [50, 50, 50], { logoPosition: "bottom", logoSize: "large" });
+  const off = pixels(size, [50, 50, 50]);
+  // 上緣：最上排有小圖（Claude 橘底不透明）；下緣：最下排仍有長條底
+  assert.ok(alphaAt(top, 6, 4) > 200, "上緣應有 Claude 小圖");
+  assert.ok(alphaAt(bottom, 6, 27) > 200, "下緣應有 Claude 小圖");
+  // 關閉小圖時，與原本畫法完全相同
+  assert.deepEqual(pixels(size, [50, 50, 50], { logoPosition: "off" }), off);
+  // 小圖大小不同時像素不同
+  assert.notDeepEqual(pixels(size, [50, 50, 50], { logoPosition: "top", logoSize: "small" }), top);
+});
+
+test("所有 JS 檔語法正確（避免再次出現字串被硬折行導致程式一啟動就當掉）", () => {
+  const fs = require("fs");
+  const path = require("path");
+  const { execFileSync } = require("child_process");
+  for (const file of fs.readdirSync(__dirname).filter((name) => name.endsWith(".js"))) {
+    execFileSync(process.execPath, ["--check", path.join(__dirname, file)]);
+  }
+});

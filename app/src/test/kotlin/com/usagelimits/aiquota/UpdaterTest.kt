@@ -41,6 +41,17 @@ class UpdaterTest {
         assertEquals(server.url("/ai-quota.apk").toString(), result.info.apkUrl)
     }
 
+    @Test fun `the manifest says whether this is a full app update`() {
+        val full = updater().parse("""{"versionCode":1001,"versionName":"1.0.1","apkUrl":"ai-quota.apk","sha256":"$sha","kind":"apk","sizeBytes":12345678}""")
+        assertTrue(full.needsApk)
+        assertEquals(12345678L, full.sizeBytes)
+        val content = updater().parse("""{"versionCode":1001,"versionName":"1.0.1","apkUrl":"ai-quota.apk","sha256":"$sha","kind":"content"}""")
+        assertFalse(content.needsApk)
+        // 舊版 update.json 沒有 kind：視為要裝 APK；亂寫的值也一樣
+        assertTrue(updater().parse("""{"versionCode":1001,"versionName":"1.0.1","apkUrl":"ai-quota.apk","sha256":"$sha"}""").needsApk)
+        assertTrue(updater().parse("""{"versionCode":1001,"versionName":"1.0.1","apkUrl":"ai-quota.apk","sha256":"$sha","kind":"zzz"}""").needsApk)
+    }
+
     @Test fun `the same build is up to date`() = runBlocking {
         answer(manifest(1000))
         assertEquals(CheckResult.UpToDate, updater().check())

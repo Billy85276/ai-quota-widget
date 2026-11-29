@@ -16,11 +16,32 @@ const percent = (c) => (c.used === null ? "–" : Math.round(c.used) + "%");
 const VENDOR_ORDER = ["claude", "codex", "antigravity"];
 
 // 系統匣圖示：三根長條（Claude／Codex／Antigravity），高度與顏色隨用量變化；各種螢幕縮放都附上對應大小。
+// 系統匣圖示設定（小圖放上緣／下緣、大小），存在使用者資料夾。
+const trayFile = () => path.join(app.getPath("userData"), "tray-settings.json");
+const POSITIONS = ["off", "top", "bottom"], SIZES = Object.keys(trayIcon.LOGO_SIZES);
+let traySettings = { ...trayIcon.DEFAULTS };
+let lastUsed = [null, null, null];
+function loadTraySettings() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(trayFile(), "utf8"));
+    if (POSITIONS.includes(saved.logoPosition)) traySettings.logoPosition = saved.logoPosition;
+    if (SIZES.includes(saved.logoSize)) traySettings.logoSize = saved.logoSize;
+  } catch {}
+}
 function trayImage(usedList) {
-  const image = nativeImage.createFromBuffer(trayIcon.png(16, usedList), { scaleFactor: 1 });
-  for (const scale of [1.25, 1.5, 2]) image.addRepresentation({ scaleFactor: scale, buffer: trayIcon.png(Math.round(16 * scale), usedList) });
+  const image = nativeImage.createFromBuffer(trayIcon.png(16, usedList, traySettings), { scaleFactor: 1 });
+  for (const scale of [1.25, 1.5, 2]) image.addRepresentation({ scaleFactor: scale, buffer: trayIcon.png(Math.round(16 * scale), usedList, traySettings) });
   return image;
 }
+ipcMain.handle("aiq:getTray", () => traySettings);
+ipcMain.handle("aiq:setTray", (event, next) => {
+  if (!win || event.sender !== win.webContents) return traySettings;
+  if (POSITIONS.includes(next?.logoPosition)) traySettings.logoPosition = next.logoPosition;
+  if (SIZES.includes(next?.logoSize)) traySettings.logoSize = next.logoSize;
+  try { fs.writeFileSync(trayFile(), JSON.stringify(traySettings)); } catch {}
+  tray?.setImage(trayImage(lastUsed));
+  return traySettings;
+});
 
 function showInTray(data) {
   if (!tray) return;
@@ -34,9 +55,9 @@ function showInTray(data) {
     used[a.vendor] = a.fetchedAt && values.length ? Math.max(...values) : null;
   }
   // Windows 的系統匣提示最多約 127 個字。
-  tray.setToolTip(["AI 額度（已用）", ...lines].join("
-").slice(0, 127));
-  tray.setImage(trayImage(VENDOR_ORDER.map((v) => used[v] ?? null)));
+  tray.setToolTip(["AI 額度（已用）", ...lines].join("\n").slice(0, 127));
+  lastUsed = VENDOR_ORDER.map((v) => used[v] ?? null);
+  tray.setImage(trayImage(lastUsed));
 }
 
 function placeNearTray() {
@@ -107,6 +128,14 @@ function checkUpdate(manual) {
   autoUpdater.checkForUpdates().catch(() => {});
 }
 
+// 任何沒接住的錯誤都記到使用者資料夾的 error.log，不再默默失敗。
+function logError(where, error) {
+  try { fs.appendFileSync(path.join(app.getPath("userData"), "error.log"), `${new Date().toISOString()} ${where}: ${error?.stack || error}
+`); } catch {}
+}
+process.on("uncaughtException", (error) => logError("uncaught", error));
+process.on("unhandledRejection", (error) => logError("rejection", error));
+
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", openPanel);
@@ -114,13 +143,19 @@ else {
   app.on("before-quit", () => { quitting = true; });
   app.whenReady().then(async () => {
     app.setAppUserModelId("app.aiquota.desktop");
+    loadTraySettings();
     service = createService(app.getPath("userData"), showInTray);
     try { await startServer(service, webDir); }
     catch (error) {
       dialog.showErrorBox("AI 額度無法啟動", `本機連接埠 ${PORT} 被占用。\n${error.message}`);
       return app.quit();
     }
-    tray = new Tray(trayImage([null, null, null]));
+    try { tray = new Tray(trayImage([null, null, null])); }
+    catch (error) {
+      // 畫圖失敗也不能讓程式變成看不見的殭屍：記下原因，改用內建的程式圖示。
+      logError("tray", error);
+      tray = new Tray(asset("icon.ico"));
+    }
     tray.setToolTip("AI 額度：讀取中…");
     // 面板開著時點匣圖示：失焦已經把它收起，這一下不要又打開。
     tray.on("click", () => { if (win?.isVisible()) win.hide(); else if (Date.now() - hiddenAt > 400) openPanel(); });

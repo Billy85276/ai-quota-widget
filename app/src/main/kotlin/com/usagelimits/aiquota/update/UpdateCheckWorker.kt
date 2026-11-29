@@ -72,7 +72,8 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
         fun notifyOnce(context: Context, info: UpdateInfo) {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             if (prefs.getLong(KEY_NOTIFIED, 0L) >= info.versionCode) return
-            val text = info.notes.ifBlank { context.getString(R.string.aiq_update_notify_body) }
+            val kind = context.getString(if (info.needsApk) R.string.aiq_update_kind_apk_short else R.string.aiq_update_kind_content)
+            val text = kind + "：" + info.notes.ifBlank { context.getString(R.string.aiq_update_notify_body) }
             if (post(context, context.getString(R.string.aiq_update_notify_title, info.versionName), text, openApp(context))) {
                 prefs.edit().putLong(KEY_NOTIFIED, info.versionCode).apply()
             }

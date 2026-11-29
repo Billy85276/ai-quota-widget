@@ -125,6 +125,7 @@ fun UpdatePrompt() {
         title = { Text(stringResource(R.string.aiq_update_title, info.versionName)) },
         text = {
             Column {
+                Text(updateKindText(info), style = MaterialTheme.typography.titleSmall)
                 if (info.notes.isNotBlank()) Text(info.notes)
                 UpdateStatusText(state)
             }
@@ -147,7 +148,7 @@ fun UpdateStatusText(state: UpdateState) {
         UpdateState.Checking -> stringResource(R.string.aiq_checking)
         UpdateState.UpToDate -> stringResource(R.string.aiq_up_to_date)
         is UpdateState.CheckFailed -> stringResource(R.string.aiq_check_failed, state.reason)
-        is UpdateState.Available -> stringResource(R.string.aiq_update_title, state.info.versionName)
+        is UpdateState.Available -> stringResource(R.string.aiq_update_title, state.info.versionName) + "（" + updateKindText(state.info) + "）"
         is UpdateState.Downloading -> stringResource(R.string.aiq_downloading, state.percent)
         is UpdateState.NeedsPermission -> stringResource(R.string.aiq_allow_install)
         is UpdateState.DownloadFailed -> stringResource(R.string.aiq_download_failed, state.reason)
@@ -155,3 +156,13 @@ fun UpdateStatusText(state: UpdateState) {
     }
     if (line != null) Text(line, style = MaterialTheme.typography.bodyMedium)
 }
+
+/** 這次更新是完整 App（要安裝 APK）還是只有內容（不用重裝），讓使用者一眼知道會發生什麼事。 */
+@Composable
+fun updateKindText(info: UpdateInfo): String =
+    if (info.needsApk) {
+        val size = if (info.sizeBytes > 0) stringResource(R.string.aiq_update_size, info.sizeBytes / 1_048_576.0) else ""
+        stringResource(R.string.aiq_update_kind_apk) + size
+    } else {
+        stringResource(R.string.aiq_update_kind_content)
+    }

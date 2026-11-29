@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aiq_update_kind_apk">完整 App 更新（要安裝新的 APK）</string>
+    <string name="aiq_update_kind_apk_short">完整 App 更新</string>
+    <string name="aiq_update_kind_content">只更新內容（不用重新安裝）</string>
+    <string name="aiq_update_size">・約 %1$.0f MB</string>
+</resources>

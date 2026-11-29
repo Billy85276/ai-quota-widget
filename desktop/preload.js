@@ -5,4 +5,6 @@ contextBridge.exposeInMainWorld("aiqDesktop", {
   resize: (height) => ipcRenderer.send("aiq:resize", height),
   hide: () => ipcRenderer.send("aiq:hide"),
   pin: (value) => ipcRenderer.send("aiq:pin", value),
+  getTray: () => ipcRenderer.invoke("aiq:getTray"),
+  setTray: (settings) => ipcRenderer.invoke("aiq:setTray", settings),
 });

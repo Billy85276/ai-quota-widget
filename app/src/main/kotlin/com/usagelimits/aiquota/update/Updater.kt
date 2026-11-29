@@ -27,7 +27,12 @@ data class UpdateInfo(
     val apkUrl: String,
     val sha256: String,
     val notes: String,
-)
+    /** "apk" = 要安裝新的 APK；"content" = 只更新內容、不用重裝（目前所有發行都是 apk）。 */
+    val kind: String = "apk",
+    val sizeBytes: Long = 0,
+) {
+    val needsApk: Boolean get() = kind != "content"
+}
 
 /** A failed check is its own answer: it must never read as "you are up to date". */
 sealed interface CheckResult {
@@ -82,6 +87,8 @@ class Updater(
             apkUrl = apk.toString(),
             sha256 = sha,
             notes = json["notes"]?.jsonPrimitive?.content.orEmpty(),
+            kind = json["kind"]?.jsonPrimitive?.content?.takeIf { it == "apk" || it == "content" } ?: "apk",
+            sizeBytes = json["sizeBytes"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L,
         )
     }
 

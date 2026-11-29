@@ -3,6 +3,7 @@
 # Usage: bash release/publish.sh "這版改了什麼"
 # Needs: gh (logged in), vercel (logged in). Only publish when users should update.
 # BUILD_BRANCH=<branch> picks builds from another branch (default main).
+# UPDATE_KIND=apk|content 標示這次是完整 App（要裝 APK，預設）還是只有內容更新；會顯示在使用者的更新提示上。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -30,7 +31,9 @@ cp "$WORK/ai-quota.apk" "$SITE/ai-quota.apk"
 NOTES="$NOTES" BUILD="$WORK/build.json" python -c '
 import json, os
 build = json.load(open(os.environ["BUILD"], encoding="utf-8"))
-build.update(apkUrl="ai-quota.apk", notes=os.environ["NOTES"])
+kind = os.environ.get("UPDATE_KIND", "apk")
+assert kind in ("apk", "content"), "UPDATE_KIND 只能是 apk 或 content"
+build.update(apkUrl="ai-quota.apk", notes=os.environ["NOTES"], kind=kind, sizeBytes=os.path.getsize("web/ai-quota.apk"))
 json.dump(build, open("web/update.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 '
 cat "$SITE/update.json"; echo

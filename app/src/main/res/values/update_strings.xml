@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aiq_update_kind_apk">Full app update (installs a new APK)</string>
+    <string name="aiq_update_kind_apk_short">Full app update</string>
+    <string name="aiq_update_kind_content">Content-only update (no reinstall)</string>
+    <string name="aiq_update_size"> · about %1$.0f MB</string>
+</resources>
