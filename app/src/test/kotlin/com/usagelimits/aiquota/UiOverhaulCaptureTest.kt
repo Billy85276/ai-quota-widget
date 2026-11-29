@@ -58,10 +58,13 @@ import java.time.ZoneId
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "zh-rTW-w393dp-h852dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class UiOverhaulCaptureTest {
+open class UiOverhaulCaptureTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+
+    /** Appended to every picture's name, so the narrow-phone run does not overwrite this one. */
+    protected open val suffix: String = ""
 
     private val captureDir = System.getProperty("capture.dir")?.takeIf { it.isNotBlank() }?.let(::File)
     private val now = 1_757_000_000_000L
@@ -110,7 +113,7 @@ class UiOverhaulCaptureTest {
         try {
             root.draw(Canvas(bitmap))
             dir.mkdirs()
-            File(dir, "ui-overhaul-$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            File(dir, "ui-overhaul-$name$suffix.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         } finally {
             bitmap.recycle()
         }
@@ -214,4 +217,12 @@ class UiOverhaulCaptureTest {
         compose.onNodeWithText("讀取失敗").assertIsDisplayed()
         save("account-detail-nodata")
     }
+}
+
+/** The same screens on a 360dp-wide phone, the narrowest common width: no long word breaks, no overlap. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "zh-rTW-w360dp-h740dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class UiOverhaulNarrowCaptureTest : UiOverhaulCaptureTest() {
+    override val suffix: String = "-360"
 }

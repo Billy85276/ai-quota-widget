@@ -137,7 +137,10 @@ fun AccountDetailScreen(
             val statusLabel = if (snapshot?.connectionStatus == com.usagelimits.core.model.ConnectionStatus.RECONNECT_REQUIRED) {
                 stringResource(R.string.status_reconnect)
             } else null
-            Row(Modifier.entrance("$entranceKey:head", 0), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.entrance("$entranceKey:head", 0),
+                verticalAlignment = if (polish) Alignment.Top else Alignment.CenterVertically,
+            ) {
                 com.usagelimits.ui.ProviderBadge(provider = usage.account.provider, size = 34.dp,
                     figure = com.usagelimits.ui.FigureSlot.DETAIL,
                     mood = snapshot.claudeCodeMoodAt(nowMs), accountId = usage.account.localId)
