@@ -36,12 +36,12 @@
 
 ### 程式碼比對結果（2026-11-29）
 
-對本專案新增與修改的全部程式與資源（約 2,527 行有效程式碼，排除空白、註解、import 與過短的行），逐行比對三個參考專案：
+對本專案新增與修改的全部程式與資源（約 2,650 行有效程式碼，排除空白、註解、import 與過短的行），逐行比對三個參考專案：
 
 | 比對對象 | 完全相同的單行 | 連續 4 行相同的區塊 |
 |---|---|---|
 | 657kbps/quota-widget | 67 行 | **0** |
-| juliendevelopment/quota-deck | 33 行 | **0** |
+| juliendevelopment/quota-deck | 35 行 | **0** |
 
 相同的單行全是 Android／Kotlin 通用寫法（例如 `val context = LocalContext.current`、`val scope = rememberCoroutineScope()`、AppWidget 的 manifest 標準宣告），不構成可歸屬的創作內容。比對腳本在 [`release/provenance.py`](../release/provenance.py)，可自行重跑。
 supervisor-515 與 CodexBar-android 未下載原始碼，沒有比對；調查時只看了說明與檔案列表。
