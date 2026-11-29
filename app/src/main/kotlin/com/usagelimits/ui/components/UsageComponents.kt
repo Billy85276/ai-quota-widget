@@ -160,7 +160,8 @@ private fun QuotaBarTrack(target: Float, fill: Color?, modifier: Modifier, heigh
     val motion = UsageMotion.current
     // With the richer finish a bar fills from empty when it first appears; otherwise (and in the
     // upstream tests) it starts at its figure, as it always did.
-    var entered by remember { mutableStateOf(!LocalPolish.current) }
+    val polish = LocalPolish.current
+    var entered by remember { mutableStateOf(!polish) }
     if (!entered) LaunchedEffect(Unit) { entered = true }
     val animated = animateFloatAsState(
         targetValue = if (entered) target else 0f, animationSpec = motion.move(), label = "usageBar",
