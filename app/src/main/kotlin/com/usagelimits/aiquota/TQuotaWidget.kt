@@ -101,9 +101,9 @@ internal object TQuotaMetrics {
     }
 
     /** How many extra-account rows fit under the full layout. */
-    fun extraRows(heightDp: Float, fontScale: Float): Int {
+    fun extraRows(heightDp: Float, fontScale: Float, rowExtra: Float = 0f): Int {
         val scale = fontScale.coerceAtLeast(1f)
-        return floor((heightDp - FULL_BASE * scale) / (EXTRA_ROW * scale)).toInt().coerceIn(0, 4)
+        return floor((heightDp - FULL_BASE * scale) / ((EXTRA_ROW + rowExtra) * scale)).toInt().coerceIn(0, 4)
     }
 }
 
@@ -190,7 +190,7 @@ internal fun TQuotaContent(frame: TQuotaFrame) {
             val claude = frame.board.column(ProviderId.CLAUDE)
             val codex = frame.board.column(ProviderId.CODEX)
             val antigravity = frame.board.column(ProviderId.ANTIGRAVITY)
-            var budget = if (full) TQuotaMetrics.extraRows(usableHeight, fontScale) else 0
+            var budget = if (full) TQuotaMetrics.extraRows(usableHeight, fontScale, frame.prefs.labelExtraDp / 2f) else 0
             val claudeRows = visibleExtras(frame, claude, budget)
             budget -= claudeRows
             val codexRows = visibleExtras(frame, codex, budget)
