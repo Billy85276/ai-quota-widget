@@ -1,18 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 由 gen.js 產生：依使用者提供的三家圖示樣式重畫 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="24dp" android:height="24dp" android:viewportWidth="40" android:viewportHeight="40">
-    <path android:pathData="M12,0 L28,0 C34.6,0 40,5.4 40,12 L40,28 C40,34.6 34.6,40 28,40 L12,40 C5.4,40 0,34.6 0,28 L0,12 C0,5.4 5.4,0 12,0 Z">
+    <path android:pathData="M11,0 L29,0 C35.1,0 40,4.9 40,11 L40,29 C40,35.1 35.1,40 29,40 L11,40 C4.9,40 0,35.1 0,29 L0,11 C0,4.9 4.9,0 11,0 Z">
             <aapt:attr name="android:fillColor">
-              <gradient android:type="linear" android:startX="6" android:startY="0" android:endX="34" android:endY="40">
-                <item android:offset="0" android:color="#F38454" />
-                <item android:offset="1" android:color="#D96534" />
+              <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="40" android:endY="40">
+                <item android:offset="0" android:color="#F7A072" />
+                <item android:offset="0.55" android:color="#EE7A45" />
+                <item android:offset="1" android:color="#D9602F" />
               </gradient>
             </aapt:attr>
     </path>
-    <group android:translateX="4" android:translateY="4">
-        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round"
-            android:pathData="M16,5 L16,27 M5,16 L27,16 M8.2,8.2 L23.8,23.8 M23.8,8.2 L8.2,23.8 M10.5,6.5 L21.5,25.5 M25.5,10.5 L6.5,21.5" />
-        <path android:fillColor="#E57342" android:pathData="M16,12.8 A3.2,3.2 0 1 1 15.99,12.8 Z" />
-    </group>
+    <path android:pathData="M11,0 L29,0 C35.1,0 40,4.9 40,11 L40,29 C40,35.1 35.1,40 29,40 L11,40 C4.9,40 0,35.1 0,29 L0,11 C0,4.9 4.9,0 11,0 Z">
+            <aapt:attr name="android:fillColor">
+              <gradient android:type="linear" android:startX="20" android:startY="0" android:endX="20" android:endY="40">
+                <item android:offset="0" android:color="#47FFFFFF" />
+                <item android:offset="0.5" android:color="#00FFFFFF" />
+              </gradient>
+            </aapt:attr>
+    </path>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.1" android:strokeLineCap="round" android:pathData="M20,16.8 L20,7 M21.43,17.14 L24.55,10.87 M22.26,17.74 L29.19,10.81 M23.03,18.98 L29.67,16.76 M23.2,20 L33,20 M22.86,21.43 L29.13,24.55 M22.26,22.26 L29.19,29.19 M21.02,23.03 L23.24,29.67 M20,23.2 L20,33 M18.57,22.86 L15.45,29.13 M17.74,22.26 L10.81,29.19 M16.97,21.02 L10.33,23.24 M16.8,20 L7,20 M17.14,18.57 L10.87,15.45 M17.74,17.74 L10.81,10.81 M18.98,16.97 L16.76,10.33" />
 </vector>

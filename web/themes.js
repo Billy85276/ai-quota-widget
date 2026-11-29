@@ -1,52 +1,14 @@
-// 圖示與 10 款主題：取自使用者定案原型（reference/prototype-final-interactive.html）
+// 10 款主題：取自使用者定案原型（reference/prototype-final-interactive.html）
+let vendorIconSeq = 0;
+// 三家圖示：依使用者提供的樣式重畫（與 App 的 aiq_ic_*.xml 同一份幾何，產生器 gen.js）
+const VENDOR_ICONS = {
+ "Claude": "<svg viewBox=\"0 0 40 40\" width=\"100%\" height=\"100%\"><defs><linearGradient id=\"IDa\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#F7A072\"/><stop offset=\".55\" stop-color=\"#EE7A45\"/><stop offset=\"1\" stop-color=\"#D9602F\"/></linearGradient><linearGradient id=\"IDb\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\".28\"/><stop offset=\".5\" stop-color=\"#fff\" stop-opacity=\"0\"/></linearGradient></defs><path d=\"M11,0 L29,0 C35.1,0 40,4.9 40,11 L40,29 C40,35.1 35.1,40 29,40 L11,40 C4.9,40 0,35.1 0,29 L0,11 C0,4.9 4.9,0 11,0 Z\" fill=\"url(#IDa)\"/><path d=\"M11,0 L29,0 C35.1,0 40,4.9 40,11 L40,29 C40,35.1 35.1,40 29,40 L11,40 C4.9,40 0,35.1 0,29 L0,11 C0,4.9 4.9,0 11,0 Z\" fill=\"url(#IDb)\"/><path d=\"M20,16.8 L20,7 M21.43,17.14 L24.55,10.87 M22.26,17.74 L29.19,10.81 M23.03,18.98 L29.67,16.76 M23.2,20 L33,20 M22.86,21.43 L29.13,24.55 M22.26,22.26 L29.19,29.19 M21.02,23.03 L23.24,29.67 M20,23.2 L20,33 M18.57,22.86 L15.45,29.13 M17.74,22.26 L10.81,29.19 M16.97,21.02 L10.33,23.24 M16.8,20 L7,20 M17.14,18.57 L10.87,15.45 M17.74,17.74 L10.81,10.81 M18.98,16.97 L16.76,10.33\" stroke=\"#fff\" stroke-width=\"2.1\" stroke-linecap=\"round\" fill=\"none\"/></svg>",
+ "Codex": "<svg viewBox=\"0 0 40 40\" width=\"100%\" height=\"100%\"><defs><linearGradient id=\"IDt\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#FFFFFF\"/><stop offset=\"1\" stop-color=\"#ECEEFF\"/></linearGradient><linearGradient id=\"IDc\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#9B8CFF\"/><stop offset=\".5\" stop-color=\"#6F6BF5\"/><stop offset=\"1\" stop-color=\"#4C5FEA\"/></linearGradient></defs><path d=\"M11,0 L29,0 C35.1,0 40,4.9 40,11 L40,29 C40,35.1 35.1,40 29,40 L11,40 C4.9,40 0,35.1 0,29 L0,11 C0,4.9 4.9,0 11,0 Z\" fill=\"url(#IDt)\"/><path d=\"M10.6,20.6 A9.4,9.4 0 1,0 29.4,20.6 A9.4,9.4 0 1,0 10.6,20.6 Z M14.1,13 A5.9,5.9 0 1,0 25.9,13 A5.9,5.9 0 1,0 14.1,13 Z M21.61,15.86 A5.9,5.9 0 1,0 33.41,15.86 A5.9,5.9 0 1,0 21.61,15.86 Z M23.46,22.29 A5.9,5.9 0 1,0 35.26,22.29 A5.9,5.9 0 1,0 23.46,22.29 Z M18.27,27.45 A5.9,5.9 0 1,0 30.07,27.45 A5.9,5.9 0 1,0 18.27,27.45 Z M9.93,27.45 A5.9,5.9 0 1,0 21.73,27.45 A5.9,5.9 0 1,0 9.93,27.45 Z M4.74,22.29 A5.9,5.9 0 1,0 16.54,22.29 A5.9,5.9 0 1,0 4.74,22.29 Z M6.59,15.86 A5.9,5.9 0 1,0 18.39,15.86 A5.9,5.9 0 1,0 6.59,15.86 Z\" fill=\"url(#IDc)\"/><path d=\"M13.8,16.6 L18.2,20.4 L13.8,24.2 M20.2,24.8 L26.4,24.8\" stroke=\"#fff\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"/></svg>",
+ "Gemini": "<svg viewBox=\"0 0 40 40\" width=\"100%\" height=\"100%\"><defs><linearGradient id=\"IDt\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#FFFFFF\"/><stop offset=\"1\" stop-color=\"#F1F3F8\"/></linearGradient><linearGradient id=\"IDr\" gradientUnits=\"userSpaceOnUse\" x1=\"6\" y1=\"30\" x2=\"34\" y2=\"24\"><stop offset=\"0\" stop-color=\"#2F6BFF\"/><stop offset=\"0.22\" stop-color=\"#16B8D9\"/><stop offset=\"0.4\" stop-color=\"#3DD68C\"/><stop offset=\"0.52\" stop-color=\"#FFD23F\"/><stop offset=\"0.64\" stop-color=\"#FF8A2B\"/><stop offset=\"0.76\" stop-color=\"#F43F5E\"/><stop offset=\"0.88\" stop-color=\"#D946EF\"/><stop offset=\"1\" stop-color=\"#6D5BFF\"/></linearGradient></defs><path d=\"M11,0 L29,0 C35.1,0 40,4.9 40,11 L40,29 C40,35.1 35.1,40 29,40 L11,40 C4.9,40 0,35.1 0,29 L0,11 C0,4.9 4.9,0 11,0 Z\" fill=\"url(#IDt)\"/><path d=\"M6.4,30.2 C10.4,25.6 14.6,13.2 20.6,8.6 C24.2,5.9 27.9,8.1 29.2,12.9 C30.8,18.7 32,25.6 33.8,31 C34.3,32.6 32.5,33.6 31.5,32.4 C29.2,29 27.3,22.2 25.3,18.1 C24,15.6 21.9,15.5 20.4,17.6 C17,22.3 13.6,28.4 10.2,32.7 C8.7,34.5 5.2,32.2 6.4,30.2 Z\" fill=\"url(#IDr)\"/></svg>"
+};
 function getVendorIconSVG(vendor, size = 20) {
-  if (vendor === "Claude") {
-    return `
-    <div class="vendor-badge" style="background:linear-gradient(145deg,#f38454,#d96534);">
-      <svg viewBox="0 0 32 32" width="${size}" height="${size}">
-        <g stroke="#ffffff" stroke-width="2.4" stroke-linecap="round">
-          <line x1="16" y1="5" x2="16" y2="27"/>
-          <line x1="5" y1="16" x2="27" y2="16"/>
-          <line x1="8.2" y1="8.2" x2="23.8" y2="23.8"/>
-          <line x1="23.8" y1="8.2" x2="8.2" y2="23.8"/>
-          <line x1="10.5" y1="6.5" x2="21.5" y2="25.5"/>
-          <line x1="25.5" y1="10.5" x2="6.5" y2="21.5"/>
-        </g>
-        <circle cx="16" cy="16" r="3.2" fill="#e57342"/>
-      </svg>
-    </div>`;
-  }
-  if (vendor === "Codex") {
-    return `
-    <div class="vendor-badge" style="background:#ffffff;">
-      <svg viewBox="0 0 32 32" width="${size + 2}" height="${size + 2}">
-        <defs>
-          <linearGradient id="cdx-cloud" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#60a5fa"/>
-            <stop offset="55%" stop-color="#4f46e5"/>
-            <stop offset="100%" stop-color="#3730a3"/>
-          </linearGradient>
-        </defs>
-        <path d="M10.5 23.5h11a5.5 5.5 0 0 0 1.2-10.8A7 7 0 0 0 9.4 11.2 5.2 5.2 0 0 0 10.5 23.5z" fill="url(#cdx-cloud)"/>
-        <path d="M11.5 14.5l3.2 2.4-3.2 2.4M16.5 19.5h4" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    </div>`;
-  }
-  // Gemini / Antigravity 彩虹拱門
-  return `
-  <div class="vendor-badge" style="background:#ffffff;">
-    <svg viewBox="0 0 32 32" width="${size + 2}" height="${size + 2}">
-      <defs>
-        <linearGradient id="gem-arch" x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0%" stop-color="#2563eb"/>
-          <stop offset="38%" stop-color="#06b6d4"/>
-          <stop offset="68%" stop-color="#f59e0b"/>
-          <stop offset="100%" stop-color="#ef4444"/>
-        </linearGradient>
-      </defs>
-      <path d="M6.5 24.5C10.5 20.5 13 9 16.5 9s5.5 12 9 16.5" fill="none" stroke="url(#gem-arch)" stroke-width="4.2" stroke-linecap="round"/>
-    </svg>
-  </div>`;
+  const svg = (VENDOR_ICONS[vendor] || VENDOR_ICONS.Gemini).replace(/ID/g, "vi" + (++vendorIconSeq));
+  return `<div class="vendor-badge" style="width:${size + 7}px;height:${size + 7}px">${svg}</div>`;
 }
 const THEMES = [
   {
