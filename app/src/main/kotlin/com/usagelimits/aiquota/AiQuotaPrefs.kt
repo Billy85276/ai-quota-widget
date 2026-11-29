@@ -19,7 +19,15 @@ data class WidgetPrefs(
     val primaryByProvider: Map<String, String> = emptyMap(),
     /** Provider ids whose other accounts are unfolded. */
     val expanded: Set<String> = emptySet(),
-)
+    /** Size of the "5h" / week labels: 0 small, 1 medium (default), 2 large. */
+    val labelSize: Int = 1,
+) {
+    val labelSp: Int get() = intArrayOf(10, 12, 14)[labelSize.coerceIn(0, 2)]
+    val labelWidthDp: Int get() = intArrayOf(20, 24, 28)[labelSize.coerceIn(0, 2)]
+    val labelRowExtra: Int get() = intArrayOf(0, 1, 3)[labelSize.coerceIn(0, 2)]
+    /** Height the two bars add beyond the default, so the layout steps down before cutting. */
+    val labelExtraDp: Float get() = 2f * labelRowExtra
+}
 
 /**
  * The widget's own settings. Kept apart from the upstream database and settings so that an
@@ -34,6 +42,8 @@ class AiQuotaPrefs(private val context: Context) {
         context.applicationContext.aiQuotaStore.data.map { it[REFRESH_REQUESTED] ?: 0L }
 
     suspend fun markRefreshRequested(at: Long) = edit { it[REFRESH_REQUESTED] = at }
+
+    suspend fun setLabelSize(size: Int) = edit { it[LABEL_SIZE] = size.coerceIn(0, 2) }
 
     suspend fun setTheme(theme: WidgetTheme) = edit { it[THEME] = theme.id }
 
@@ -55,6 +65,7 @@ class AiQuotaPrefs(private val context: Context) {
             stored[primaryKey(provider)]?.let { provider.id to it }
         }.toMap(),
         expanded = stored[EXPANDED].orEmpty(),
+        labelSize = stored[LABEL_SIZE] ?: 1,
     )
 
     private fun primaryKey(provider: ProviderId) = stringPreferencesKey("primary_${provider.id}")
@@ -62,6 +73,7 @@ class AiQuotaPrefs(private val context: Context) {
     private companion object {
         val THEME = stringPreferencesKey("theme")
         val REFRESH_REQUESTED = longPreferencesKey("refresh_requested_at")
+        val LABEL_SIZE = androidx.datastore.preferences.core.intPreferencesKey("label_size")
         val EXPANDED = stringSetPreferencesKey("expanded")
     }
 }

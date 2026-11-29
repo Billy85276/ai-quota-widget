@@ -90,6 +90,31 @@ private fun ThemeCard() {
                 }
             }
         }
+        Spacer(Modifier.height(14.dp))
+        Text(stringResource(R.string.aiq_label_size), style = MaterialTheme.typography.titleSmall, color = UsageColors.Ink)
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(R.string.aiq_label_small, R.string.aiq_label_medium, R.string.aiq_label_large).forEachIndexed { index, res ->
+                val selected = prefs.labelSize == index
+                val shape = RoundedCornerShape(12.dp)
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(shape)
+                        .border(if (selected) 3.dp else 1.dp, if (selected) UsageColors.Ink else UsageColors.Rule, shape)
+                        .selectable(selected = selected, role = Role.RadioButton) {
+                            scope.launch {
+                                store.setLabelSize(index)
+                                TQuotaWidget().updateAll(context.applicationContext)
+                            }
+                        },
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                ) {
+                    Text(stringResource(res), style = MaterialTheme.typography.bodyMedium, color = UsageColors.Ink)
+                }
+            }
+        }
         Spacer(Modifier.height(10.dp))
         Text(stringResource(prefs.theme.nameRes), style = MaterialTheme.typography.bodyMedium, color = UsageColors.Ink)
         Spacer(Modifier.height(4.dp))

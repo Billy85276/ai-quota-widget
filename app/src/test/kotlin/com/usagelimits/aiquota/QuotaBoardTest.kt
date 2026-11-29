@@ -118,11 +118,11 @@ class QuotaBoardTest {
     }
 
     @Test fun `layout steps down with height and font scale`() {
-        assertEquals(Density.FULL, TQuotaMetrics.density(270f, 1f))
-        assertEquals(Density.COMPACT, TQuotaMetrics.density(180f, 1f))
+        assertEquals(Density.FULL, TQuotaMetrics.density(280f, 1f))
+        assertEquals(Density.COMPACT, TQuotaMetrics.density(190f, 1f))
         assertEquals(Density.MINI, TQuotaMetrics.density(120f, 1f))
         assertEquals(Density.COMPACT, TQuotaMetrics.density(270f, 1.3f))
-        assertEquals(0, TQuotaMetrics.extraRows(250f, 1f))
-        assertEquals(2, TQuotaMetrics.extraRows(340f, 1f))
+        assertEquals(0, TQuotaMetrics.extraRows(260f, 1f))
+        assertEquals(2, TQuotaMetrics.extraRows(350f, 1f))
     }
 }

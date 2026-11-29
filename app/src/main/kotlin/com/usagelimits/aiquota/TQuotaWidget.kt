@@ -83,12 +83,12 @@ internal enum class Density { MINI, COMPACT, FULL }
 
 /** Heights in dp at the default font size. */
 internal object TQuotaMetrics {
-    const val COMPACT_MIN = 166f
-    const val FULL_MIN = 238f
+    const val COMPACT_MIN = 176f
+    const val FULL_MIN = 248f
     /** The full layout without any extra account. */
-    const val FULL_BASE = 232f
+    const val FULL_BASE = 242f
     /** From here the full layout uses taller bars. */
-    const val ROOMY_MIN = 276f
+    const val ROOMY_MIN = 286f
     const val EXTRA_ROW = 48f
 
     fun density(heightDp: Float, fontScale: Float): Density {
@@ -163,7 +163,8 @@ internal fun TQuotaContent(frame: TQuotaFrame) {
     val theme = frame.prefs.theme
     val size = LocalSize.current
     val fontScale = context.resources.configuration.fontScale
-    val density = TQuotaMetrics.density(size.height.value, fontScale)
+    val usableHeight = size.height.value - frame.prefs.labelExtraDp
+    val density = TQuotaMetrics.density(usableHeight, fontScale)
     val root = GlanceModifier.fillMaxSize()
         .background(ImageProvider(theme.panel))
         .clickable(actionStartActivity(ExternalRequest.openOverview(context)))
@@ -189,7 +190,7 @@ internal fun TQuotaContent(frame: TQuotaFrame) {
             val claude = frame.board.column(ProviderId.CLAUDE)
             val codex = frame.board.column(ProviderId.CODEX)
             val antigravity = frame.board.column(ProviderId.ANTIGRAVITY)
-            var budget = if (full) TQuotaMetrics.extraRows(size.height.value, fontScale) else 0
+            var budget = if (full) TQuotaMetrics.extraRows(usableHeight, fontScale) else 0
             val claudeRows = visibleExtras(frame, claude, budget)
             budget -= claudeRows
             val codexRows = visibleExtras(frame, codex, budget)
@@ -200,7 +201,7 @@ internal fun TQuotaContent(frame: TQuotaFrame) {
             // their own height instead, because an equal share could cut them off.
             val stretch = claudeRows + codexRows + antigravityRows == 0
             val roomy = full && stretch &&
-                size.height.value >= TQuotaMetrics.ROOMY_MIN * fontScale.coerceAtLeast(1f)
+                usableHeight >= TQuotaMetrics.ROOMY_MIN * fontScale.coerceAtLeast(1f)
 
             ProviderCard(
                 frame, claude,
@@ -331,7 +332,7 @@ private fun ProviderCard(
     ) {
         val extras = extrasOf(column)
         Row(
-            GlanceModifier.fillMaxWidth().height(sized(if (full) 22 else 18)),
+            GlanceModifier.fillMaxWidth().height(sized(if (extras.isNotEmpty() && (wide || !full)) 30 else if (full) 22 else 18)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Image(ImageProvider(icon(column.provider)), null, modifier = GlanceModifier.size(if (full) 20.dp else 16.dp))
@@ -354,7 +355,7 @@ private fun ProviderCard(
             Bar(frame, account.main.short, wide, showReset, stale = account.stale, roomy = roomy)
             Bar(frame, account.main.long, wide, showReset, stale = account.stale, roomy = roomy)
             if (full && !wide) {
-                Row(GlanceModifier.fillMaxWidth().height(sized(18)), verticalAlignment = Alignment.CenterVertically) {
+                Row(GlanceModifier.fillMaxWidth().height(sized(if (extras.isNotEmpty()) 30 else 18)), verticalAlignment = Alignment.CenterVertically) {
                     val note = if (account.needsLogin) {
                         context.getString(R.string.aiq_login_again)
                     } else {
@@ -406,11 +407,11 @@ private fun MoreChip(
     val label = if (expanded) context.getString(R.string.aiq_less) else context.getString(R.string.aiq_more, hidden)
     Box(
         GlanceModifier.background(ImageProvider(R.drawable.aiq_chip))
-            .padding(horizontal = 7.dp, vertical = 1.dp)
+            .padding(horizontal = 14.dp, vertical = 6.dp)
             .clickable(action),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, maxLines = 1, style = text(theme.ink, 10, FontWeight.Bold))
+        Text(label, maxLines = 1, style = text(theme.ink, 12, FontWeight.Bold))
     }
 }
 
@@ -426,12 +427,12 @@ private fun Bar(
     val context = LocalContext.current
     val theme = frame.prefs.theme
     Row(
-        GlanceModifier.fillMaxWidth().height(sized(if (roomy) 19 else 15)),
+        GlanceModifier.fillMaxWidth().height(sized((if (roomy) 19 else 15) + frame.prefs.labelRowExtra)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             context.getString(kindLabel(cell.kind)), maxLines = 1,
-            modifier = GlanceModifier.width(sized(20)), style = text(theme.ink, 10, FontWeight.Bold),
+            modifier = GlanceModifier.width(sized(frame.prefs.labelWidthDp)), style = text(theme.ink, frame.prefs.labelSp, FontWeight.Bold),
         )
         if (cell.state == CellState.MISSING) {
             Text(

@@ -45,4 +45,8 @@
     <string name="aiq_theme_obsidian">Obsidian lava</string>
     <string name="aiq_theme_emerald">Emerald night</string>
     <string name="aiq_theme_slate">Titanium slate</string>
+    <string name="aiq_label_size">Label size (5h / week)</string>
+    <string name="aiq_label_small">Small</string>
+    <string name="aiq_label_medium">Medium</string>
+    <string name="aiq_label_large">Large</string>
 </resources>

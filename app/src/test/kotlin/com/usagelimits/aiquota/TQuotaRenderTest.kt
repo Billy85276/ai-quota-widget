@@ -79,10 +79,10 @@ class TQuotaRenderTest {
         ),
     )
 
-    private fun frame(theme: WidgetTheme, expanded: Set<String> = emptySet(), data: List<AccountUsage> = sample) =
+    private fun frame(theme: WidgetTheme, expanded: Set<String> = emptySet(), data: List<AccountUsage> = sample, labelSize: Int = 1) =
         TQuotaFrame(
             board = QuotaBoardBuilder.build(data, emptyMap(), now, 3_600_000),
-            prefs = WidgetPrefs(theme = theme, expanded = expanded),
+            prefs = WidgetPrefs(theme = theme, expanded = expanded, labelSize = labelSize),
             mode = PercentDisplay.USED,
             nowMs = now,
         )
@@ -153,7 +153,7 @@ class TQuotaRenderTest {
     @Test fun `narrow tile`() = render("narrow-slate", 260, 250, frame(WidgetTheme.SLATE))
 
     @Test fun `every height where the layout changes keeps its text whole`() {
-        listOf(112, 140, 165, 166, 190, 237, 238, 250, 275, 276, 300).forEach { height ->
+        listOf(112, 140, 165, 166, 190, 175, 176, 247, 248, 260, 285, 286, 300).forEach { height ->
             render("edge-$height", 360, height, frame(WidgetTheme.AURORA))
         }
     }
@@ -168,6 +168,12 @@ class TQuotaRenderTest {
     @Test fun `unfolded accounts fit at the heights that offer them`() {
         listOf(266, 300, 330, 420).forEach { height ->
             render("open-$height", 360, height, frame(WidgetTheme.EMERALD, expanded = setOf("codex", "antigravity")))
+        }
+    }
+
+    @Test fun `large labels keep their text whole at every layout step`() {
+        listOf(120, 190, 250, 300, 360).forEach { height ->
+            render("labels-large-$height", 360, height, frame(WidgetTheme.ARCTIC, labelSize = 2))
         }
     }
 

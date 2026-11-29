@@ -45,4 +45,8 @@
     <string name="aiq_theme_obsidian">曜石熔岩</string>
     <string name="aiq_theme_emerald">翡翠夜森</string>
     <string name="aiq_theme_slate">星夜鈦灰</string>
+    <string name="aiq_label_size">「5 小時／週」標題大小</string>
+    <string name="aiq_label_small">小</string>
+    <string name="aiq_label_medium">中</string>
+    <string name="aiq_label_large">大</string>
 </resources>
