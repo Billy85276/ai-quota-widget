@@ -178,7 +178,7 @@ class ReadmeWidgetAssetsTest {
             val n = "%02d".format(index)
             render("widget-$n-${theme.id}-medium.png", 360, 310, frame(theme, PercentDisplay.USED, emptySet()))
             render(
-                "widget-$n-${theme.id}-large.png", 360, 306,
+                "widget-$n-${theme.id}-large.png", 360, 314,
                 frame(theme, PercentDisplay.USED, setOf("codex", "antigravity")),
             )
             render("widget-remaining-$n-${theme.id}-medium.png", 360, 310, frame(theme, PercentDisplay.LEFT, emptySet()))
