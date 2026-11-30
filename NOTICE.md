@@ -28,6 +28,7 @@
 
 - 字型（`third_party/fonts/`）：六套 SIL Open Font License 1.1 字型，沿用上游，各自保留原授權檔。
 - 服務圖示（`assets/providers/`）：沿用上游，各自依原來源的授權。
+- 多數服務圖示來自 [LobeHub icons](https://github.com/lobehub/lobe-icons) v1.96.0（MIT，Copyright (c) 2023 LobeHub），授權全文見 [LICENSES/MIT-LobeHub-icons.txt](LICENSES/MIT-LobeHub-icons.txt)；Meta 圖示來自 Simple Icons（CC0 1.0）。細節見 [docs/providers/assets.md](docs/providers/assets.md)。
 - Android 相依套件（AndroidX、Kotlin、OkHttp 等）多為 Apache-2.0；桌面版使用 Electron 與 electron-updater（MIT）。授權清單隨各自套件提供。
 - 內建的字型、圖示與函式庫維持各自原本的授權，不因本專案採 AGPL 而改變。
 

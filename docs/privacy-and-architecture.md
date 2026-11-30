@@ -13,8 +13,8 @@
 
 | | Android App | Windows 桌面版 | 網頁版 |
 |---|---|---|---|
-| 權杖存哪 | App 私有空間，用 Android Keystore 加密 | 自己不保存；沿用官方 CLI 的登入檔（額外帳號各用獨立資料夾） | 該瀏覽器的 localStorage，**沒有加密** |
-| 額度怎麼查 | 手機直連 Anthropic／OpenAI／Google | 呼叫電腦上官方 `claude`、`codex`、`agy` 指令 | 瀏覽器 → **本站轉送函式** → 官方服務 |
+| 權杖存哪 | App 私有空間，用 Android Keystore 加密 | Claude、Codex：自己不保存，沿用官方 CLI 的登入檔（額外帳號各用獨立資料夾）；Antigravity：自己的 Google 授權，更新權杖用 Windows 帳戶加密（Electron safeStorage／DPAPI）存在本機 `userData/agy-oauth/` | 該瀏覽器的 localStorage，**沒有加密** |
+| 額度怎麼查 | 手機直連 Anthropic／OpenAI／Google | Claude、Codex：呼叫電腦上官方 `claude`、`codex` 指令；Antigravity：用上述授權直接查 Google 的額度端點（`agy` 指令僅作備援） | 瀏覽器 → **本站轉送函式** → 官方服務 |
 | 連到作者網站的是什麼 | 讀 `update.json`（版本號、檔案雜湊） | 讀 `desktop/latest.yml`（更新檢查） | 載入網頁本身 |
 | 本機服務 | 無 | 只聽 `127.0.0.1:47831`，只回百分比、重置時間與遮蔽過的名稱 | 無（可選擇向本機桌面版借 Antigravity 的數字） |
 | 分析／廣告／當機回報 | 沒有（相依套件與權限已檢查，見下） | 沒有 | 沒有 |
@@ -47,7 +47,7 @@
 ## 檢查過什麼
 
 - Android：相依套件沒有 Firebase、Crashlytics、Play Services、廣告或分析 SDK；權限只有網路、網路狀態、通知、前景服務、開機啟動、安裝更新；`allowBackup=false`。
-- 原始碼搜尋沒有 `client_secret` 以外的寫死金鑰：唯一一組是上游寫在 `ProviderEndpoints.kt` 的 Antigravity 用戶端密鑰。上游程式註解說明它是 Google 公開的「已安裝應用程式」密鑰，依 RFC 8252 §8.5 這類密鑰不被視為機密；它是官方用戶端的識別，不是作者或使用者的機密。
+- 原始碼搜尋沒有 `client_secret` 以外的寫死金鑰：唯一一組是 Antigravity 用戶端密鑰，上游寫在 `ProviderEndpoints.kt`，桌面版 `desktop/antigravity.js` 沿用同一組。上游程式註解說明它是 Google 公開的「已安裝應用程式」密鑰，依 RFC 8252 §8.5 這類密鑰不被視為機密；它是官方用戶端的識別，不是作者或使用者的機密。
 - 簽章金鑰不在倉庫裡（放在 GitHub Secrets 與倉庫外的備份）。`app/debug.keystore` 是上游刻意提交的共用除錯金鑰，**只用於除錯建置，不用於發布**；自己建置發布版請用自己的金鑰。
 - 提交歷史已掃過 token、私鑰與個人資料樣式，並將作者信箱統一改為 GitHub noreply。
 
@@ -57,4 +57,4 @@
 
 - 本工具使用官方命令列工具的公開 OAuth 用戶端識別碼與用量端點。這些不是官方給第三方的正式 API，可能隨時變動或被封鎖。
 - 是否符合各服務條款、是否可能導致帳號被限制，由使用者自行判斷與承擔。
-- Antigravity：Android 版沿用上游做法會送出相容官方用戶端的識別標頭，風險最高；桌面版呼叫你自己電腦上的官方 `agy`，沒有這個問題。
+- Antigravity：Android 版與桌面版都會送出相容官方用戶端的識別碼與標頭，有 Google 帳號被限制的風險；桌面版改用自己的 Google 授權登入（本機 loopback 回呼、PKCE），權杖只存在本機並加密；但它和 Android 版一樣使用 Antigravity 官方用戶端的識別碼與標頭，風險相同。
