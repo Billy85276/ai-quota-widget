@@ -34,8 +34,10 @@ jobs:
 
       - name: Version
         run: |
-          echo "ANDROID_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
-          echo "ANDROID_VERSION_NAME=1.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          # The repository was recreated (run numbers restart at 1). Keep version codes above 1030, the last published build.
+          RUN_BASE=40
+          echo "ANDROID_VERSION_CODE=$((1000 + RUN_BASE + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "ANDROID_VERSION_NAME=1.0.$((RUN_BASE + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
       - name: Signing key
         env:
