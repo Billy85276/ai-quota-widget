@@ -7,7 +7,7 @@
 
 | 版本 | 適合 | 能看哪幾家 | 需要登入嗎 |
 |---|---|---|---|
-| Windows 桌面版 | 平常坐在電腦前 | 三家 | 不用（沿用電腦上官方 CLI 的登入） |
+| Windows 桌面版 | 平常坐在電腦前 | 三家 | Claude、Codex 沿用電腦上官方 CLI 的登入；Antigravity 在面板按「登入」 |
 | 網頁版 | 任何電腦的瀏覽器 | Claude、Codex；同一台電腦開著桌面版時加上 Antigravity | 要，在網頁登入 |
 | Android | 手機桌面小工具 | 三家 | 要，在手機登入 |
 
@@ -26,7 +26,7 @@
 
 ## 一、Windows 桌面版
 
-**先決條件**：電腦裝好並登入過官方指令工具（要看哪家就裝哪家）：Claude Code（`claude`）、Codex CLI（`codex`）、Antigravity CLI（`agy`）。
+**先決條件**：看 Claude、Codex 需要電腦裝好並登入過官方指令工具：Claude Code（`claude`）、Codex CLI（`codex`）。看 Antigravity 不用裝指令工具：面板按「登入」，在瀏覽器用 Google 授權即可（自 1.0.6 起）。
 
 1. 下載頁按「Windows 桌面版（系統匣）」，執行下載的檔案。沒有簽章，Windows 若跳出藍色警告，按「其他資訊」→「仍要執行」。
 2. 安裝完自動啟動，右下角出現面板：
