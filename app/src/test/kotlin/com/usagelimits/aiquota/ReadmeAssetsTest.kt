@@ -182,6 +182,12 @@ class ReadmeWidgetAssetsTest {
                 frame(theme, PercentDisplay.USED, setOf("codex", "antigravity")),
             )
             render("widget-remaining-$n-${theme.id}-medium.png", 360, 310, frame(theme, PercentDisplay.LEFT, emptySet()))
+            // The same widget dragged to other heights: it shows less when short and unfolds the other
+            // accounts when tall.
+            listOf(110, 200, 262, 400, 480).forEach { h ->
+                val open = if (h >= 360) setOf("codex", "antigravity") else emptySet()
+                render("widget-$n-${theme.id}-h$h.png", 360, h, frame(theme, PercentDisplay.USED, open))
+            }
             themes.append(
                 "  {\"index\": $index, \"code\": \"${theme.id}\", \"name\": \"${context.getString(theme.nameRes)}\", " +
                     "\"tone\": \"${if (theme.light) "light" else "dark"}\", \"dark\": ${!theme.light}}" +
