@@ -219,7 +219,7 @@ class TQuotaRenderTest {
         frame(theme, data = data, labelSize = labelSize, layout = LayoutMode.TILES)
 
     @Test fun `tiles at every height where the layout changes keep their text whole`() {
-        listOf(100, 112, 135, 136, 150, 169, 170, 190, 205, 230, 260, 300, 380).forEach { height ->
+        listOf(100, 112, 139, 140, 150, 173, 174, 190, 205, 230, 260, 300, 380).forEach { height ->
             render("tiles-$height", 360, height, tiles(WidgetTheme.AURORA))
         }
     }

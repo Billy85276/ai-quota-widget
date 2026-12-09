@@ -41,9 +41,9 @@ internal enum class TileLevel { MINI, COMPACT, FULL }
 /** Heights in dp at the default font size. */
 internal object TilesMetrics {
     /** From here the tiles also show the reset time. */
-    const val COMPACT_MIN = 136f
+    const val COMPACT_MIN = 140f
     /** From here the tiles also draw both bars. */
-    const val FULL_MIN = 170f
+    const val FULL_MIN = 174f
     /** The "other accounts" block: its heading, padding and gap. */
     const val EXTRA_HEAD = 30f
     const val EXTRA_ROW = 24f
@@ -126,7 +126,7 @@ private fun QuotaTile(frame: TQuotaFrame, column: QuotaColumn, modifier: GlanceM
             }
         }
         // The big figure: the tighter of the two windows.
-        Row(GlanceModifier.fillMaxWidth().height(sized(36)), verticalAlignment = Alignment.CenterVertically) {
+        Row(GlanceModifier.fillMaxWidth().height(sized(40)), verticalAlignment = Alignment.CenterVertically) {
             when {
                 account == null ->
                     Text(context.getString(R.string.aiq_sign_in), maxLines = 1, style = text(theme.muted, 11))
