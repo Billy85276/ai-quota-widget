@@ -62,7 +62,7 @@ adb logcat -d > "$OUT/logcat.txt"
 
 # Close the installer's "App installed" window, then open the new version.
 sleep 5
-tap "Done" "完成"
+tap "Done" "完成" || echo "no installer window to close"
 adb logcat -c
 adb shell am start -W -n "$PKG/com.usagelimits.MainActivity"
 sleep 15
