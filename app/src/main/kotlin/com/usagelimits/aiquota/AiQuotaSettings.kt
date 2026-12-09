@@ -4,6 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.updateAll
 import com.usagelimits.BuildConfig
@@ -178,7 +183,11 @@ private fun ThemeCard() {
     }
 }
 
-/** Picks the widget's layout; the preview above the choices redraws the moment one is tapped. */
+/**
+ * Two cards, one per kind of widget: the standard one (4x2 and 4x3) and the one-row one (4x1).
+ * Each has its own preview and its own choices. The preview is the real widget, redrawn the
+ * moment a choice is tapped, so nobody has to save and go look at the home screen.
+ */
 @Composable
 private fun LayoutCard() {
     val context = LocalContext.current
@@ -188,42 +197,58 @@ private fun LayoutCard() {
     val container = (context.applicationContext as? com.usagelimits.UsageLimitsApp)?.container
     val usage by (container?.repository?.observeAccountUsage() ?: kotlinx.coroutines.flow.flowOf(emptyList<com.usagelimits.core.database.AccountUsage>()))
         .collectAsState(initial = emptyList())
-    val tiles = remember(usage, prefs.primaryByProvider) {
-        previewTiles(QuotaBoardBuilder.build(usage, prefs.primaryByProvider, System.currentTimeMillis(), Long.MAX_VALUE))
-    }
-    // Every choice is saved on the tap, the widget repaints, and the rotation timer follows the setting.
+    val now = remember { System.currentTimeMillis() }
+    val frame = remember(usage, prefs) { previewFrame(usage, prefs, now) }
+    // Every choice is saved on the tap and the home-screen widget repaints.
     fun commit(change: suspend () -> Unit) {
         scope.launch {
             change()
             TQuotaWidget().updateAll(context.applicationContext)
-            MiniRotateWorker.schedule(context.applicationContext)
         }
     }
     UsageCard(Modifier.entrance("settings:layout", 2)) {
-        Text(stringResource(R.string.aiq_layout), style = MaterialTheme.typography.titleMedium, color = UsageColors.Ink)
+        Text(stringResource(R.string.aiq_standard_group), style = MaterialTheme.typography.titleMedium, color = UsageColors.Ink)
         Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.aiq_preview), style = MaterialTheme.typography.bodySmall, color = UsageColors.Muted)
         Spacer(Modifier.height(8.dp))
-        WidgetPreview(prefs, tiles)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val width = if (maxWidth > 420.dp) 420.dp else maxWidth
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LiveWidgetPreview(frame, DpSize(width, 190.dp), "4×2")
+                LiveWidgetPreview(frame, DpSize(width, 300.dp), "4×3")
+            }
+        }
         Spacer(Modifier.height(12.dp))
         Choices(
             listOf(LayoutMode.TILES to stringResource(R.string.aiq_layout_tiles), LayoutMode.CLASSIC to stringResource(R.string.aiq_layout_classic)),
-            prefs.layout,
+            prefs.layout, perRow = 2,
         ) { picked -> commit { store.setLayout(picked) } }
-        if (prefs.layout == LayoutMode.TILES) {
-            Spacer(Modifier.height(14.dp))
-            Text(stringResource(R.string.aiq_mini_scope), style = MaterialTheme.typography.titleSmall, color = UsageColors.Ink)
-            Spacer(Modifier.height(6.dp))
-            Choices(
-                listOf(
-                    MiniScope.ALL to stringResource(R.string.aiq_mini_all),
-                    MiniScope.CLAUDE to "Claude",
-                    MiniScope.CODEX to "Codex",
-                    MiniScope.ANTIGRAVITY to "Antigravity",
-                    MiniScope.ROTATE to stringResource(R.string.aiq_mini_rotate),
-                ),
-                prefs.miniScope,
-            ) { picked -> commit { store.setMiniScope(picked) } }
+    }
+    Spacer(Modifier.height(8.dp))
+    UsageCard(Modifier.entrance("settings:mini", 2)) {
+        Text(stringResource(R.string.aiq_mini_group), style = MaterialTheme.typography.titleMedium, color = UsageColors.Ink)
+        Spacer(Modifier.height(4.dp))
+        Text(stringResource(R.string.aiq_preview), style = MaterialTheme.typography.bodySmall, color = UsageColors.Muted)
+        Spacer(Modifier.height(8.dp))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val width = if (maxWidth > 420.dp) 420.dp else maxWidth
+            LiveWidgetPreview(frame, DpSize(width, 84.dp), "4×1")
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.aiq_mini_scope), style = MaterialTheme.typography.titleSmall, color = UsageColors.Ink)
+        Spacer(Modifier.height(6.dp))
+        Choices(
+            listOf(
+                MiniScope.ALL to stringResource(R.string.aiq_mini_all),
+                MiniScope.LINES to stringResource(R.string.aiq_mini_lines),
+                MiniScope.ROTATE to stringResource(R.string.aiq_mini_rotate),
+                MiniScope.CLAUDE to "Claude",
+                MiniScope.CODEX to "Codex",
+                MiniScope.ANTIGRAVITY to "Antigravity",
+            ),
+            prefs.miniScope, perRow = 3,
+        ) { picked -> commit { store.setMiniScope(picked) } }
+        if (prefs.miniScope != MiniScope.LINES) {
             Spacer(Modifier.height(14.dp))
             Text(stringResource(R.string.aiq_mini_bars), style = MaterialTheme.typography.titleSmall, color = UsageColors.Ink)
             Spacer(Modifier.height(6.dp))
@@ -233,45 +258,57 @@ private fun LayoutCard() {
                     MiniBars.FIVE to stringResource(R.string.aiq_mini_five),
                     MiniBars.WEEK to stringResource(R.string.aiq_mini_week),
                 ),
-                prefs.miniBars,
+                prefs.miniBars, perRow = 3,
             ) { picked -> commit { store.setMiniBars(picked) } }
-            if (prefs.miniScope == MiniScope.ROTATE) {
-                Spacer(Modifier.height(14.dp))
-                Text(stringResource(R.string.aiq_rotate_every), style = MaterialTheme.typography.titleSmall, color = UsageColors.Ink)
-                Spacer(Modifier.height(6.dp))
-                Choices(
-                    listOf(1, 5, 15, 30).map { it to stringResource(R.string.aiq_minutes, it) },
-                    prefs.rotateMinutes,
-                ) { picked -> commit { store.setRotateMinutes(picked) } }
-                Spacer(Modifier.height(6.dp))
-                Text(stringResource(R.string.aiq_rotate_hint), style = MaterialTheme.typography.bodySmall, color = UsageColors.Muted)
-            }
+        }
+        if (prefs.miniScope == MiniScope.ROTATE) {
+            Spacer(Modifier.height(14.dp))
+            Text(stringResource(R.string.aiq_rotate_every), style = MaterialTheme.typography.titleSmall, color = UsageColors.Ink)
+            Spacer(Modifier.height(6.dp))
+            Choices(
+                ROTATE_CHOICES_MS.map { it to stringResource(rotateLabel(it)) },
+                prefs.rotateMs, perRow = 4,
+            ) { picked -> commit { store.setRotateMs(picked) } }
+            Spacer(Modifier.height(6.dp))
+            Text(stringResource(R.string.aiq_rotate_hint2), style = MaterialTheme.typography.bodySmall, color = UsageColors.Muted)
         }
     }
 }
 
-/** A row of choices, three to a line; the chosen one has a heavy border. */
+private fun rotateLabel(ms: Long): Int = when (ms) {
+    3_000L -> R.string.aiq_sec_3
+    5_000L -> R.string.aiq_sec_5
+    10_000L -> R.string.aiq_sec_10
+    else -> R.string.aiq_sec_2_5
+}
+
+/** A grid of choices, [perRow] to a line; the chosen one has a heavy border and a long label may take two lines. */
 @Composable
-private fun <T> Choices(items: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) {
+private fun <T> Choices(items: List<Pair<T, String>>, selected: T, perRow: Int = 3, onPick: (T) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.chunked(3).forEach { line ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.chunked(perRow).forEach { line ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 line.forEach { (value, label) ->
                     val chosen = value == selected
                     val shape = RoundedCornerShape(12.dp)
                     Box(
                         Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .fillMaxHeight()
+                            .heightIn(min = 44.dp)
                             .clip(shape)
                             .border(if (chosen) 3.dp else 1.dp, if (chosen) UsageColors.Ink else UsageColors.Rule, shape)
-                            .selectable(selected = chosen, role = Role.RadioButton) { onPick(value) },
+                            .selectable(selected = chosen, role = Role.RadioButton) { onPick(value) }
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(label, style = MaterialTheme.typography.bodyMedium, color = UsageColors.Ink, maxLines = 1)
+                        Text(
+                            label, style = MaterialTheme.typography.bodyMedium, color = UsageColors.Ink,
+                            maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
                     }
                 }
-                repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
+                repeat(perRow - line.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

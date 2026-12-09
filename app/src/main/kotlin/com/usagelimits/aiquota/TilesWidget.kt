@@ -2,14 +2,17 @@ package com.usagelimits.aiquota
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.background
@@ -223,27 +226,37 @@ private fun OtherRow(frame: TQuotaFrame, provider: ProviderId, account: QuotaAcc
     }
 }
 
-/** The one-row widget (4x1): three small tiles, one service, or a rotation through the three. */
+/** The one-row widget (4x1): three small tiles, one service, a rotation through the three, or three lines of text. */
 @Composable
-private fun MiniStrip(frame: TQuotaFrame, root: GlanceModifier, width: Float, fontScale: Float) {
+internal fun MiniStrip(frame: TQuotaFrame, root: GlanceModifier, width: Float, fontScale: Float) {
     val prefs = frame.prefs
     val theme = prefs.theme
-    val providers = AiQuotaFeatures.providers
-    if (prefs.miniScope == MiniScope.ALL) {
-        Row(root.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            providers.forEach { provider ->
-                MiniTile(frame, frame.board.column(provider), GlanceModifier.defaultWeight().fillMaxHeight())
-                Spacer(GlanceModifier.width(4.dp))
-            }
-            RefreshButton(theme, 24.dp)
+    // A launcher's one-cell height can be as low as 40 dp: below this the name rows are dropped so figures still fit.
+    val tiny = LocalSize.current.height.value < TINY_BELOW * fontScale.coerceAtLeast(1f)
+    val scope = if (prefs.miniScope == MiniScope.LINES && tiny) MiniScope.ALL else prefs.miniScope
+    val padV = if (tiny) 2.dp else 6.dp
+    when (scope) {
+        MiniScope.LINES -> {
+            ClassicMini(frame, root)
+            return
         }
-        return
+        MiniScope.ALL -> {
+            Row(root.padding(horizontal = 8.dp, vertical = padV), verticalAlignment = Alignment.CenterVertically) {
+                AiQuotaFeatures.providers.forEach { provider ->
+                    MiniTile(frame, frame.board.column(provider), GlanceModifier.defaultWeight().fillMaxHeight(), tiny)
+                    Spacer(GlanceModifier.width(4.dp))
+                }
+                RefreshButton(theme, if (tiny) 22.dp else 24.dp)
+            }
+            return
+        }
+        MiniScope.ROTATE -> {
+            RotatingStrip(frame, root, fontScale, tiny)
+            return
+        }
+        else -> Unit
     }
-    val rotating = prefs.miniScope == MiniScope.ROTATE
-    val index = MiniRotation.index(
-        providers.size, prefs.miniIndex, prefs.miniPaused, prefs.miniAnchorAt, prefs.rotateMs, frame.nowMs,
-    ).coerceIn(0, providers.lastIndex)
-    val provider = prefs.miniScope.provider ?: providers[index]
+    val provider = scope.provider ?: AiQuotaFeatures.providers.first()
     val column = frame.board.column(provider)
     val account = column.primary
     val context = LocalContext.current
@@ -253,22 +266,20 @@ private fun MiniStrip(frame: TQuotaFrame, root: GlanceModifier, width: Float, fo
         openAccount(context, account.id)
     }
     val wideReset = width >= 290f * fontScale.coerceAtLeast(1f)
-    Row(root.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(root.padding(horizontal = 8.dp, vertical = padV), verticalAlignment = Alignment.CenterVertically) {
         Row(
             GlanceModifier.defaultWeight().fillMaxHeight().background(ImageProvider(theme.card))
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-                .clickable(if (rotating) actionRunCallback<MiniNextAction>() else open),
+                .padding(horizontal = 8.dp, vertical = if (tiny) 2.dp else 4.dp)
+                .clickable(open),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(ImageProvider(icon(provider)), provider.displayName, modifier = GlanceModifier.size(26.dp))
+            Image(ImageProvider(icon(provider)), provider.displayName, modifier = GlanceModifier.size(if (tiny) 22.dp else 26.dp))
             Spacer(GlanceModifier.width(8.dp))
             Column(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-                Row(GlanceModifier.fillMaxWidth().height(sized(16)), verticalAlignment = Alignment.CenterVertically) {
-                    val name = account?.title ?: provider.displayName
-                    Text(name, maxLines = 1, modifier = GlanceModifier.defaultWeight(), style = text(theme.ink, 12, FontWeight.Bold))
-                    if (rotating) {
-                        val dots = providers.indices.joinToString(" ") { if (it == index) "●" else "○" }
-                        Text(dots, maxLines = 1, style = text(theme.muted, 9))
+                if (!tiny) {
+                    Row(GlanceModifier.fillMaxWidth().height(sized(16)), verticalAlignment = Alignment.CenterVertically) {
+                        val name = account?.title ?: provider.displayName
+                        Text(name, maxLines = 1, modifier = GlanceModifier.defaultWeight(), style = text(theme.ink, 12, FontWeight.Bold))
                     }
                 }
                 val noData = account?.noData
@@ -287,24 +298,41 @@ private fun MiniStrip(frame: TQuotaFrame, root: GlanceModifier, width: Float, fo
             }
         }
         Spacer(GlanceModifier.width(6.dp))
-        Column(verticalAlignment = Alignment.CenterVertically) {
-            RefreshButton(theme, 24.dp)
-            if (rotating) {
-                Spacer(GlanceModifier.height(4.dp))
-                Box(
-                    GlanceModifier.size(24.dp).background(ImageProvider(R.drawable.aiq_chip))
-                        .clickable(actionRunCallback<MiniPauseAction>()),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(if (prefs.miniPaused) "▶" else "❚❚", maxLines = 1, style = text(theme.ink, 10, FontWeight.Bold))
-                }
-            }
-        }
+        RefreshButton(theme, if (tiny) 22.dp else 24.dp)
     }
 }
 
+/**
+ * The rotating one-row widget. The three faces are drawn once and the launcher's own flipper
+ * turns the pages (see MiniFlipper.kt), so the rotation costs the phone nothing between repaints.
+ */
+@Composable
+private fun RotatingStrip(frame: TQuotaFrame, root: GlanceModifier, fontScale: Float, tiny: Boolean) {
+    val context = LocalContext.current
+    val prefs = frame.prefs
+    val size = LocalSize.current
+    val density = context.resources.displayMetrics.density
+    val innerW = (size.width.value - 16f).coerceAtLeast(60f)
+    val innerH = (size.height.value - if (tiny) 4f else 12f).coerceAtLeast(24f)
+    val start = MiniRotation.index(
+        AiQuotaFeatures.providers.size, prefs.miniIndex, prefs.miniPaused, prefs.miniAnchorAt, prefs.rotateMs, frame.nowMs,
+    )
+    val views = remember(frame, innerW, innerH) {
+        miniFlipperViews(
+            context, frame, (innerW * density).toInt(), (innerH * density).toInt(), start,
+            miniFaceWideReset(innerW, fontScale),
+        )
+    }
+    Box(root.padding(horizontal = 8.dp, vertical = if (tiny) 2.dp else 6.dp)) {
+        AndroidRemoteViews(views, GlanceModifier.fillMaxSize())
+    }
+}
+
+/** Below this height (dp, at the default font) the one-row widget drops its name rows. */
+internal const val TINY_BELOW = 72f
+
 /** The bars the one-row widget draws, as the chosen setting asks. */
-private fun miniCells(account: QuotaAccount, bars: MiniBars): List<QuotaCell> = when (bars) {
+internal fun miniCells(account: QuotaAccount, bars: MiniBars): List<QuotaCell> = when (bars) {
     MiniBars.BOTH -> listOf(account.main.short, account.main.long)
     MiniBars.FIVE -> listOf(account.main.short)
     MiniBars.WEEK -> listOf(account.main.long)
@@ -312,7 +340,7 @@ private fun miniCells(account: QuotaAccount, bars: MiniBars): List<QuotaCell> = 
 
 /** One small tile of the three-across row: the icon and either two small figures or one bigger one. */
 @Composable
-private fun MiniTile(frame: TQuotaFrame, column: QuotaColumn, modifier: GlanceModifier) {
+private fun MiniTile(frame: TQuotaFrame, column: QuotaColumn, modifier: GlanceModifier, tiny: Boolean) {
     val context = LocalContext.current
     val theme = frame.prefs.theme
     val account = column.primary
@@ -322,12 +350,26 @@ private fun MiniTile(frame: TQuotaFrame, column: QuotaColumn, modifier: GlanceMo
         openAccount(context, account.id)
     }
     Row(
-        modifier.background(ImageProvider(theme.card)).padding(horizontal = 6.dp, vertical = 4.dp).clickable(open),
+        modifier.background(ImageProvider(theme.card)).padding(horizontal = 6.dp, vertical = if (tiny) 2.dp else 4.dp).clickable(open),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(ImageProvider(icon(column.provider)), column.provider.displayName, modifier = GlanceModifier.size(20.dp))
+        Image(ImageProvider(icon(column.provider)), column.provider.displayName, modifier = GlanceModifier.size(if (tiny) 18.dp else 20.dp))
         Spacer(GlanceModifier.width(5.dp))
         val noData = account?.noData
+        if (tiny && account != null && noData == null) {
+            // One figure: the limit closest to running out, or the one that was chosen.
+            val cell = when (frame.prefs.miniBars) {
+                MiniBars.FIVE -> account.main.short
+                MiniBars.WEEK -> account.main.long
+                MiniBars.BOTH -> account.main.tightest() ?: account.main.short
+            }
+            val shown = shownPercent(cell, frame.mode)
+            val color = if (cell.state != CellState.OK || account.stale) theme.muted else usageColor(theme, cell.usedPercent ?: 0.0)
+            Text(shown?.let { "$it%" } ?: "–", maxLines = 1, style = text(color, 16, FontWeight.Bold))
+            Spacer(GlanceModifier.width(3.dp))
+            Text(context.getString(kindLabel(cell.kind)), maxLines = 1, style = text(theme.muted, 9, FontWeight.Bold))
+            return@Row
+        }
         when {
             account == null -> Text("–", maxLines = 1, style = text(theme.muted, 20, FontWeight.Bold))
             noData != null -> Text(noDataLabel(context, noData), maxLines = 1, style = text(warnColor(theme), 10, FontWeight.Bold))

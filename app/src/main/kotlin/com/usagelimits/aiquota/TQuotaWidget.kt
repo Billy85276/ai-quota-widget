@@ -111,7 +111,6 @@ class TQuotaWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        MiniRotateWorker.schedule(context, replace = false)
         val frames = observeFrames(context)
         val initial = frames.first()
         provideContent {
@@ -121,7 +120,18 @@ class TQuotaWidget : GlanceAppWidget() {
     }
 }
 
+/** The 4x3 entry in the widget picker; it keeps the name placed widgets already use. */
 class TQuotaWidgetReceiver : UsageWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = TQuotaWidget()
+}
+
+/** The 4x2 entry in the picker. Every size is resizable; these entries only differ in the size they start at. */
+class TQuotaStdWidgetReceiver : UsageWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = TQuotaWidget()
+}
+
+/** The 4x1 entry in the picker. */
+class TQuotaMiniWidgetReceiver : UsageWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = TQuotaWidget()
 }
 
@@ -170,6 +180,11 @@ internal fun TQuotaContent(frame: TQuotaFrame) {
         .background(ImageProvider(theme.panel))
         .clickable(actionStartActivity(ExternalRequest.openOverview(context)))
 
+    // One row tall is its own widget with its own settings; it does not follow the standard layout.
+    if (usableHeight < TilesMetrics.COMPACT_MIN * fontScale.coerceAtLeast(1f)) {
+        MiniStrip(frame, root, size.width.value, fontScale)
+        return
+    }
     // The default look: three equal tiles. The earlier one-over-two shape stays available as "classic".
     if (frame.prefs.layout == LayoutMode.TILES) {
         TilesContent(frame, root, size.width.value, usableHeight, fontScale)
@@ -177,17 +192,7 @@ internal fun TQuotaContent(frame: TQuotaFrame) {
     }
 
     when (density) {
-        Density.MINI -> Column(
-            root.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AiQuotaFeatures.providers.forEachIndexed { index, provider ->
-                MiniRow(
-                    frame, frame.board.column(provider), showRefresh = index == 0,
-                    modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
-                )
-            }
-        }
+        Density.MINI -> ClassicMini(frame, root)
 
         else -> Column(root.padding(8.dp)) {
             val full = density == Density.FULL
@@ -232,6 +237,22 @@ internal fun TQuotaContent(frame: TQuotaFrame) {
                     showReset = false, extraRows = antigravityRows, canExpand = budget > 0,
                 )
             }
+        }
+    }
+}
+
+/** The earlier smallest size: one line of text per service. */
+@Composable
+internal fun ClassicMini(frame: TQuotaFrame, root: GlanceModifier) {
+    Column(
+        root.padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AiQuotaFeatures.providers.forEachIndexed { index, provider ->
+            MiniRow(
+                frame, frame.board.column(provider), showRefresh = index == 0,
+                modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+            )
         }
     }
 }
@@ -698,21 +719,5 @@ class CyclePrimaryAction : ActionCallback {
         val next = ids[(ids.indexOf(current).coerceAtLeast(0) + 1) % ids.size]
         store.setPrimary(provider, next)
         TQuotaWidget().updateAll(context)
-    }
-}
-
-class MiniNextAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        AiQuotaPrefs(context).miniNext(System.currentTimeMillis())
-        TQuotaWidget().updateAll(context)
-        MiniRotateWorker.schedule(context)
-    }
-}
-
-class MiniPauseAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        AiQuotaPrefs(context).miniTogglePause(System.currentTimeMillis())
-        TQuotaWidget().updateAll(context)
-        MiniRotateWorker.schedule(context)
     }
 }

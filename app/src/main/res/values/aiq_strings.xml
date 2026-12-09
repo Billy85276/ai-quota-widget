@@ -72,7 +72,18 @@
     <string name="aiq_mini_five">5h only</string>
     <string name="aiq_mini_week">Week only</string>
     <string name="aiq_rotate_every">Rotate every</string>
-    <string name="aiq_minutes">%1$d min</string>
     <string name="aiq_preview">Preview (updates as you choose)</string>
-    <string name="aiq_rotate_hint">Tap the widget for the next service; ❚❚ pauses. Home screens keep swipes for themselves, so a swipe is not possible on an Android widget.</string>
+    <string name="aiq_widget_label_tall">AI Quota 4×3</string>
+    <string name="aiq_widget_label_std">AI Quota 4×2</string>
+    <string name="aiq_widget_label_mini">AI Quota 4×1</string>
+    <string name="aiq_widget_description_std">Three services, with both limits each. Resize to any size.</string>
+    <string name="aiq_widget_description_mini">One row: all three, one service, or a rotation. Resize to any size.</string>
+    <string name="aiq_mini_lines">Three lines (earlier look)</string>
+    <string name="aiq_standard_group">4×2 / 4×3 widget</string>
+    <string name="aiq_mini_group">4×1 widget</string>
+    <string name="aiq_sec_2_5">2.5 s</string>
+    <string name="aiq_sec_3">3 s</string>
+    <string name="aiq_sec_5">5 s</string>
+    <string name="aiq_sec_10">10 s</string>
+    <string name="aiq_rotate_hint2">The widget flips by itself. Tap it for the next service; ❚❚ pauses and ▶ resumes. Home screens keep swipes for themselves, so swiping is not possible on an Android widget.</string>
 </resources>

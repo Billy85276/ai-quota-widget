@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The rotating one-row widget. The launcher flips between the three faces by itself, so the app
+  wakes nothing. Each face carries its own buttons: the face that was tapped is the only reliable
+  way to know which one is on screen.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <ViewFlipper
+        android:id="@+id/aiq_flipper"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:autoStart="true"
+        android:flipInterval="10000"
+        android:inAnimation="@android:anim/fade_in"
+        android:outAnimation="@android:anim/fade_out">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+            <ImageView android:id="@+id/aiq_face_0" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+            <TextView
+                android:id="@+id/aiq_pause_0"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="40dp"
+                android:gravity="center"
+                android:background="@drawable/aiq_chip"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:text="❚❚" />
+        </FrameLayout>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+            <ImageView android:id="@+id/aiq_face_1" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+            <TextView
+                android:id="@+id/aiq_pause_1"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="40dp"
+                android:gravity="center"
+                android:background="@drawable/aiq_chip"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:text="❚❚" />
+        </FrameLayout>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+            <ImageView android:id="@+id/aiq_face_2" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
+            <TextView
+                android:id="@+id/aiq_pause_2"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="40dp"
+                android:gravity="center"
+                android:background="@drawable/aiq_chip"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:text="❚❚" />
+        </FrameLayout>
+    </ViewFlipper>
+    <ImageView
+        android:id="@+id/aiq_refresh"
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:layout_gravity="end|center_vertical"
+        android:layout_marginEnd="10dp"
+        android:padding="5dp"
+        android:background="@drawable/aiq_chip"
+        android:contentDescription="@string/aiq_refresh"
+        android:src="@drawable/ic_refresh" />
+</FrameLayout>

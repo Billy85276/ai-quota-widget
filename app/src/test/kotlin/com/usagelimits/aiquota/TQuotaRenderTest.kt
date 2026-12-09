@@ -251,4 +251,36 @@ class TQuotaRenderTest {
         }
         render("mini-rotate-nodata", 360, 100, frame(WidgetTheme.AURORA, data = nothingToMeasure, layout = LayoutMode.TILES, miniScope = MiniScope.ROTATE))
     }
+
+    /** The rotating widget draws its faces itself, so the text-cut check cannot see them: draw each one and look. */
+    @Test fun `rotating faces are drawn at every height a one-row widget can have`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val density = context.resources.displayMetrics.density
+        listOf(MiniBars.BOTH, MiniBars.FIVE, MiniBars.WEEK).forEach { bars ->
+            listOf(sample to "ok", nothingToMeasure to "nodata", emptyList<AccountUsage>() to "empty").forEach { (data, kind) ->
+                val f = frame(WidgetTheme.MINT, data = data, layout = LayoutMode.TILES, miniScope = MiniScope.ROTATE, miniBars = bars)
+                listOf(40, 56, 84, 112).forEach { height ->
+                    miniFaces(context, f).forEachIndexed { index, face ->
+                        val width = (344 * density).roundToInt()
+                        val bitmap = drawMiniFace(context, f.prefs.theme, face, width, (height * density).roundToInt(), miniFaceWideReset(344f, 1f))
+                        assertEquals(width, bitmap.width)
+                        System.getProperty("capture.dir")?.let { directory ->
+                            val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+                            Canvas(out).apply { drawColor(0xFF4B5563.toInt()); drawBitmap(bitmap, 0f, 0f, null) }
+                            File(directory).mkdirs()
+                            File(directory, "aiq-face-$kind-${bars.id}-$height-$index.png").outputStream().use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun `one row can be as short as one launcher cell`() {
+        listOf(40, 56, 70, 84, 100, 139).forEach { height ->
+            MiniScope.entries.forEach { scope ->
+                render("one-row-$height-${scope.id}", 340, height, frame(WidgetTheme.OBSIDIAN, layout = LayoutMode.TILES, miniScope = scope))
+            }
+        }
+    }
 }

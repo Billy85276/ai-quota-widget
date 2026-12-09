@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Generated from the widget theme table. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
     android:minHeight="180dp"
     android:minResizeWidth="220dp"
-    android:minResizeHeight="110dp"
+    android:minResizeHeight="40dp"
     android:targetCellWidth="4"
     android:targetCellHeight="3"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:description="@string/aiq_widget_description"
-    android:previewImage="@drawable/aiq_widget_preview"
+    android:previewImage="@drawable/aiq_preview_tall"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/glance_default_loading_layout" />

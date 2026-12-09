@@ -55,6 +55,8 @@ object WidgetUpdater {
      */
     internal val allWidgets: List<PlacedWidget> = listOf(
         PlacedWidget("TQuotaWidget", com.usagelimits.aiquota.TQuotaWidgetReceiver::class.java) { com.usagelimits.aiquota.TQuotaWidget() },
+        PlacedWidget("TQuotaStdWidget", com.usagelimits.aiquota.TQuotaStdWidgetReceiver::class.java) { com.usagelimits.aiquota.TQuotaWidget() },
+        PlacedWidget("TQuotaMiniWidget", com.usagelimits.aiquota.TQuotaMiniWidgetReceiver::class.java) { com.usagelimits.aiquota.TQuotaWidget() },
         PlacedWidget("CompactUsageWidget", CompactUsageWidgetReceiver::class.java) { CompactUsageWidget() },
         PlacedWidget("DetailedUsageWidget", DetailedUsageWidgetReceiver::class.java) { DetailedUsageWidget() },
         PlacedWidget("MinimalUsageWidget", MinimalUsageWidgetReceiver::class.java) { MinimalUsageWidget() },

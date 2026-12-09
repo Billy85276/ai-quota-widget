@@ -145,11 +145,14 @@
             android:exported="false"
             android:foregroundServiceType="shortService" />
 
-        <!-- The T-shaped widget: the only one this fork offers. -->
+        <!--
+          The quota widget, offered at three starting sizes (4x3, 4x2, 4x1). All three render the same
+          widget and every one can be resized to any size; they exist so the picker lists each size.
+        -->
         <receiver
             android:name=".aiquota.TQuotaWidgetReceiver"
             android:exported="true"
-            android:label="@string/aiq_widget_name">
+            android:label="@string/aiq_widget_label_tall">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -157,6 +160,31 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/aiq_widget_info" />
         </receiver>
+        <receiver
+            android:name=".aiquota.TQuotaStdWidgetReceiver"
+            android:exported="true"
+            android:label="@string/aiq_widget_label_std">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/aiq_widget_info_std" />
+        </receiver>
+        <receiver
+            android:name=".aiquota.TQuotaMiniWidgetReceiver"
+            android:exported="true"
+            android:label="@string/aiq_widget_label_mini">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/aiq_widget_info_mini" />
+        </receiver>
+
+        <!-- Taps on the rotating one-row widget: next service, pause or resume. -->
+        <receiver android:name=".aiquota.MiniFlipReceiver" android:exported="false" />
 
         <!-- Hears back from the system installer about an update session. -->
         <receiver android:name=".aiquota.update.UpdateInstallReceiver" android:exported="false" />

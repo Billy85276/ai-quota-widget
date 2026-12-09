@@ -27,6 +27,8 @@ enum class LayoutMode(val id: String) {
 /** What the one-row (4x1) widget shows: all three services side by side, one service, or a rotation. */
 enum class MiniScope(val id: String, val provider: ProviderId?) {
     ALL("all", null),
+    /** The earlier look: three lines of text, one per service. */
+    LINES("lines", null),
     CLAUDE("claude", ProviderId.CLAUDE),
     CODEX("codex", ProviderId.CODEX),
     ANTIGRAVITY("antigravity", ProviderId.ANTIGRAVITY),
@@ -46,6 +48,10 @@ enum class MiniBars(val id: String) {
     }
 }
 
+/** Seconds the rotation offers; 2.5 is the default. */
+val ROTATE_CHOICES_MS = listOf(2_500L, 3_000L, 5_000L, 10_000L)
+const val DEFAULT_ROTATE_MS = 2_500L
+
 data class WidgetPrefs(
     val theme: WidgetTheme = WidgetTheme.DEFAULT,
     /** Provider id to the local id of the account shown on that service's card. */
@@ -59,14 +65,13 @@ data class WidgetPrefs(
     val layout: LayoutMode = LayoutMode.TILES,
     val miniScope: MiniScope = MiniScope.ALL,
     val miniBars: MiniBars = MiniBars.BOTH,
-    /** Minutes between two services when the one-row widget rotates. */
-    val rotateMinutes: Int = 5,
+    /** Milliseconds each service stays on screen when the one-row widget rotates. */
+    val rotateMs: Long = DEFAULT_ROTATE_MS,
     /** The service shown at [miniAnchorAt]; rotation counts forward from there. */
     val miniIndex: Int = 0,
     val miniPaused: Boolean = false,
     val miniAnchorAt: Long = 0L,
 ) {
-    val rotateMs: Long get() = rotateMinutes.coerceIn(1, 60) * 60_000L
 
     val labelSp: Int get() = intArrayOf(10, 12, 14)[labelSize.coerceIn(0, 2)]
     val labelWidthDp: Int get() = intArrayOf(20, 24, 28)[labelSize.coerceIn(0, 2)]
@@ -93,9 +98,6 @@ class AiQuotaPrefs(private val context: Context) {
 
     suspend fun setClock24(value: Boolean) = edit { it[CLOCK_24] = value }
 
-    /** Writes a moment so a rotation step repaints even though no setting changed. */
-    suspend fun tick(at: Long) = edit { it[MINI_TICK] = at }
-
     suspend fun setLayout(value: LayoutMode) = edit { it[LAYOUT] = value.id }
 
     suspend fun setMiniScope(value: MiniScope) = edit {
@@ -108,37 +110,31 @@ class AiQuotaPrefs(private val context: Context) {
 
     suspend fun setMiniBars(value: MiniBars) = edit { it[MINI_BARS] = value.id }
 
-    suspend fun setRotateMinutes(value: Int) = edit {
+    suspend fun setRotateMs(value: Long) = edit {
         // Keep the service on screen while the speed changes.
         val shown = MiniRotation.index(
             AiQuotaFeatures.providers.size, it[MINI_INDEX] ?: 0, it[MINI_PAUSED] ?: false,
-            it[MINI_ANCHOR] ?: 0L, (it[ROTATE_MINUTES] ?: 5).coerceIn(1, 60) * 60_000L, System.currentTimeMillis(),
+            it[MINI_ANCHOR] ?: 0L, it[ROTATE_MS] ?: DEFAULT_ROTATE_MS, System.currentTimeMillis(),
         )
-        it[ROTATE_MINUTES] = value.coerceIn(1, 60)
+        it[ROTATE_MS] = value
         it[MINI_INDEX] = shown
         it[MINI_ANCHOR] = System.currentTimeMillis()
     }
 
-    /** Moves the rotation one service forward from what is on screen now. */
-    suspend fun miniNext(now: Long) = edit {
-        val shown = MiniRotation.index(
-            AiQuotaFeatures.providers.size, it[MINI_INDEX] ?: 0, it[MINI_PAUSED] ?: false,
-            it[MINI_ANCHOR] ?: 0L, (it[ROTATE_MINUTES] ?: 5).coerceIn(1, 60) * 60_000L, now,
-        )
+    /**
+     * A tap on the face [shown] of the rotating widget: show the next service. The widget lives in
+     * the launcher, so the face that was tapped is the only reliable "what is on screen now".
+     */
+    suspend fun miniNextFrom(shown: Int, now: Long) = edit {
         it[MINI_INDEX] = (shown + 1) % AiQuotaFeatures.providers.size
         it[MINI_ANCHOR] = now
     }
 
-    /** Freezes the service on screen, or lets the rotation run again from it. */
-    suspend fun miniTogglePause(now: Long) = edit {
-        val paused = it[MINI_PAUSED] ?: false
-        val shown = MiniRotation.index(
-            AiQuotaFeatures.providers.size, it[MINI_INDEX] ?: 0, paused,
-            it[MINI_ANCHOR] ?: 0L, (it[ROTATE_MINUTES] ?: 5).coerceIn(1, 60) * 60_000L, now,
-        )
-        it[MINI_INDEX] = shown
+    /** The pause button on face [shown]: freeze that service, or let the rotation run on from it. */
+    suspend fun miniTogglePauseOn(shown: Int, now: Long) = edit {
+        it[MINI_INDEX] = shown.coerceIn(0, AiQuotaFeatures.providers.lastIndex)
         it[MINI_ANCHOR] = now
-        it[MINI_PAUSED] = !paused
+        it[MINI_PAUSED] = !(it[MINI_PAUSED] ?: false)
     }
 
     suspend fun setTheme(theme: WidgetTheme) = edit { it[THEME] = theme.id }
@@ -166,7 +162,7 @@ class AiQuotaPrefs(private val context: Context) {
         layout = LayoutMode.fromId(stored[LAYOUT]),
         miniScope = MiniScope.fromId(stored[MINI_SCOPE]),
         miniBars = MiniBars.fromId(stored[MINI_BARS]),
-        rotateMinutes = (stored[ROTATE_MINUTES] ?: 5).coerceIn(1, 60),
+        rotateMs = (stored[ROTATE_MS] ?: DEFAULT_ROTATE_MS).coerceIn(1_000L, 60_000L),
         miniIndex = stored[MINI_INDEX] ?: 0,
         miniPaused = stored[MINI_PAUSED] ?: false,
         miniAnchorAt = stored[MINI_ANCHOR] ?: 0L,
@@ -182,10 +178,9 @@ class AiQuotaPrefs(private val context: Context) {
         val LAYOUT = stringPreferencesKey("layout")
         val MINI_SCOPE = stringPreferencesKey("mini_scope")
         val MINI_BARS = stringPreferencesKey("mini_bars")
-        val ROTATE_MINUTES = intPreferencesKey("rotate_minutes")
+        val ROTATE_MS = longPreferencesKey("rotate_ms")
         val MINI_INDEX = intPreferencesKey("mini_index")
         val MINI_PAUSED = booleanPreferencesKey("mini_paused")
-        val MINI_TICK = longPreferencesKey("mini_tick")
         val MINI_ANCHOR = longPreferencesKey("mini_anchor_at")
         val EXPANDED = stringSetPreferencesKey("expanded")
     }

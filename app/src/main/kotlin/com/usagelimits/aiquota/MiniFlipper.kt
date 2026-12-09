@@ -1,0 +1,302 @@
+package com.usagelimits.aiquota
+
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.text.TextPaint
+import android.widget.RemoteViews
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.ContextCompat
+import androidx.glance.appwidget.updateAll
+import com.usagelimits.R
+import com.usagelimits.core.model.ProviderId
+import com.usagelimits.core.sync.SyncWorker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/**
+ * The rotating one-row widget draws each service as a picture and lets the launcher's own
+ * ViewFlipper turn the pages. A widget can only be repainted by the app a few times a minute at
+ * best, but a ViewFlipper keeps its own clock inside the launcher, so a page every few seconds
+ * costs the phone nothing and wakes nothing.
+ */
+internal data class MiniFaceRow(
+    val label: String,
+    val value: String,
+    val fraction: Float,
+    val color: Int,
+    val reset: String,
+)
+
+internal data class MiniFace(
+    val provider: ProviderId,
+    val title: String,
+    /** Replaces the figures when there is nothing to measure or nobody is signed in. */
+    val note: String?,
+    val noteIsWarning: Boolean,
+    val rows: List<MiniFaceRow>,
+    /** "● ○ ○": which page this is. */
+    val dots: String,
+)
+
+/** One face per service, in the widget's service order. */
+internal fun miniFaces(context: Context, frame: TQuotaFrame): List<MiniFace> {
+    val prefs = frame.prefs
+    val theme = prefs.theme
+    val providers = AiQuotaFeatures.providers
+    return providers.mapIndexed { index, provider ->
+        val dots = providers.indices.joinToString(" ") { if (it == index) "●" else "○" }
+        val account = frame.board.column(provider).primary
+        if (account == null) {
+            return@mapIndexed MiniFace(provider, provider.displayName, context.getString(R.string.aiq_sign_in), false, emptyList(), dots)
+        }
+        val noData = account.noData
+        val rows = miniCells(account, prefs.miniBars).map { cell ->
+            val label = context.getString(kindLabel(cell.kind))
+            if (noData != null) {
+                MiniFaceRow(label, "", 0f, theme.muted.toArgb(), "")
+            } else {
+                val shown = shownPercent(cell, frame.mode)
+                val muted = account.stale || cell.state != CellState.OK
+                val reset = when {
+                    cell.state == CellState.DUE -> context.getString(R.string.aiq_due)
+                    cell.resetAt != null && cell.resetAt > frame.nowMs -> clockTime(cell.resetAt, frame.nowMs, prefs.clock24)
+                    else -> ""
+                }
+                MiniFaceRow(
+                    label, shown?.let { "$it%" } ?: "–", (shown ?: 0) / 100f,
+                    (if (muted) theme.muted else usageColor(theme, cell.usedPercent ?: 0.0)).toArgb(), reset,
+                )
+            }
+        }
+        MiniFace(
+            provider, account.title, noData?.let { noDataLabel(context, it) }, noData != null, rows, dots,
+        )
+    }
+}
+
+/** Draws one face to fill [widthPx] x [heightPx]: the card, the icon, the name, and one line per bar. */
+internal fun drawMiniFace(context: Context, theme: WidgetTheme, face: MiniFace, widthPx: Int, heightPx: Int, wideReset: Boolean): Bitmap {
+    val w = widthPx.coerceAtLeast(1)
+    val h = heightPx.coerceAtLeast(1)
+    val density = context.resources.displayMetrics.density
+    val textScale = density * context.resources.configuration.fontScale.coerceAtLeast(1f)
+    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    ContextCompat.getDrawable(context, theme.card)?.mutate()?.let {
+        it.setBounds(0, 0, w, h)
+        it.draw(canvas)
+    }
+    val pad = 8f * density
+    val rowCount = face.rows.size
+    // Everything shrinks together when the height is short or a large system font would not fit.
+    // A very short widget drops the name line so the figures keep a readable size.
+    val available = h - 2f * 3f * density
+    val withName = (16f + 15f * rowCount) * textScale
+    var showName = true
+    var k = (available / withName).coerceAtMost(1f)
+    if (rowCount > 0 && k < 0.8f) {
+        showName = false
+        k = (available / (15f * rowCount * textScale)).coerceAtMost(1f)
+    }
+    k = k.coerceAtLeast(0.5f)
+
+    val iconSide = (if (showName) 26f else 22f) * density
+    val iconBitmap = BitmapFactory.decodeResource(context.resources, icon(face.provider))
+    val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    val iconSideFit = minOf(iconSide, h - 4f * density)
+    canvas.drawBitmap(
+        iconBitmap, null,
+        RectF(pad, (h - iconSideFit) / 2f, pad + iconSideFit, (h + iconSideFit) / 2f), iconPaint,
+    )
+    val left = pad + iconSideFit + 8f * density
+    // The pause and refresh buttons float over the right edge; nothing is drawn under them.
+    val right = w - pad - BUTTONS_DP * density
+
+    fun paint(sizeSp: Float, color: Int, bold: Boolean) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = sizeSp * textScale * k
+        this.color = color
+        typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+    }
+    fun baseline(paint: TextPaint, middle: Float) = middle - (paint.ascent() + paint.descent()) / 2f
+
+    val ink = theme.ink.toArgb()
+    val muted = theme.muted.toArgb()
+    val warn = (if (theme.light) 0xFFB45309 else 0xFFEAB308).toInt()
+
+    val nameRow = if (showName) 16f * textScale * k else 0f
+    val barRow = 15f * textScale * k
+    val total = nameRow + barRow * rowCount
+    var top = (h - total) / 2f
+
+    if (rowCount == 0) {
+        // Nobody signed in: the name and what to do, centred.
+        val namePaint = paint(12f, ink, true)
+        val notePaint = paint(11f, muted, false)
+        val note = face.note.orEmpty()
+        val twoLines = h >= 44f * density && note.isNotEmpty()
+        val title = ellipsize(namePaint, face.title, right - left)
+        if (twoLines) {
+            canvas.drawText(title, left, baseline(namePaint, h / 2f - 9f * density * k), namePaint)
+            canvas.drawText(ellipsize(notePaint, note, right - left), left, baseline(notePaint, h / 2f + 9f * density * k), notePaint)
+        } else {
+            canvas.drawText(ellipsize(namePaint, if (note.isEmpty()) face.title else "${face.title}  $note", right - left), left, baseline(namePaint, h / 2f), namePaint)
+        }
+        return bitmap
+    }
+
+    if (showName) {
+        val namePaint = paint(12f, ink, true)
+        val sideText = face.note ?: face.dots
+        val sidePaint = paint(9f, if (face.note != null) warn else muted, false)
+        val sideWidth = sidePaint.measureText(sideText)
+        val mid = top + nameRow / 2f
+        canvas.drawText(ellipsize(namePaint, face.title, right - left - sideWidth - 6f * density), left, baseline(namePaint, mid), namePaint)
+        canvas.drawText(sideText, right - sideWidth, baseline(sidePaint, mid), sidePaint)
+        top += nameRow
+    }
+
+    val labelWidth = 26f * textScale * k
+    val pctWidth = 34f * textScale * k
+    val resetWidth = if (wideReset) 70f * textScale * k else 0f
+    face.rows.forEach { row ->
+        val mid = top + barRow / 2f
+        val labelPaint = paint(10f, if (face.note != null) muted else ink, true)
+        canvas.drawText(row.label, left, baseline(labelPaint, mid), labelPaint)
+        val barLeft = left + labelWidth
+        val barRight = right - pctWidth - resetWidth
+        val barH = 6f * density * k.coerceAtLeast(0.8f)
+        val track = RectF(barLeft, mid - barH / 2f, barRight.coerceAtLeast(barLeft + 1f), mid + barH / 2f)
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.track.toArgb() }
+        canvas.drawRoundRect(track, barH / 2f, barH / 2f, trackPaint)
+        if (face.note == null) {
+            if (row.fraction > 0f) {
+                val fill = RectF(track.left, track.top, track.left + track.width() * row.fraction.coerceIn(0f, 1f), track.bottom)
+                val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = row.color }
+                canvas.drawRoundRect(fill, barH / 2f, barH / 2f, fillPaint)
+            }
+            val pctPaint = paint(10f, ink, true)
+            val pct = row.value
+            canvas.drawText(pct, right - resetWidth - pctPaint.measureText(pct), baseline(pctPaint, mid), pctPaint)
+            if (resetWidth > 0f && row.reset.isNotEmpty()) {
+                val resetPaint = paint(9f, muted, false)
+                val text = ellipsize(resetPaint, row.reset, resetWidth)
+                canvas.drawText(text, right - resetPaint.measureText(text), baseline(resetPaint, mid), resetPaint)
+            }
+        }
+        top += barRow
+    }
+    return bitmap
+}
+
+private fun ellipsize(paint: TextPaint, text: String, maxWidth: Float): String {
+    if (paint.measureText(text) <= maxWidth) return text
+    var end = text.length
+    while (end > 1 && paint.measureText(text, 0, end) + paint.measureText("…") > maxWidth) end--
+    return text.substring(0, end) + "…"
+}
+
+private val FACE_IDS = intArrayOf(R.id.aiq_face_0, R.id.aiq_face_1, R.id.aiq_face_2)
+private val PAUSE_IDS = intArrayOf(R.id.aiq_pause_0, R.id.aiq_pause_1, R.id.aiq_pause_2)
+
+private fun flipperLayout(frame: TQuotaFrame): Int = when {
+    frame.prefs.miniPaused -> R.layout.aiq_flipper_still
+    frame.prefs.rotateMs >= 10_000L -> R.layout.aiq_flipper_10000
+    frame.prefs.rotateMs >= 5_000L -> R.layout.aiq_flipper_5000
+    frame.prefs.rotateMs >= 3_000L -> R.layout.aiq_flipper_3000
+    else -> R.layout.aiq_flipper_2500
+}
+
+/** Room kept at the right edge for the pause and refresh buttons, in dp. */
+private const val BUTTONS_DP = 74f
+
+/** Whether a face has room for the reset time beside its bars. */
+internal fun miniFaceWideReset(widthDp: Float, fontScale: Float): Boolean =
+    widthDp - BUTTONS_DP >= 270f * fontScale.coerceAtLeast(1f)
+
+/**
+ * The flipper starting on [startIndex]; the launcher then turns a page every few seconds by
+ * itself. Tapping a face shows the next one; the button on a face pauses or resumes on it.
+ */
+internal fun miniFlipperViews(context: Context, frame: TQuotaFrame, widthPx: Int, heightPx: Int, startIndex: Int, wideReset: Boolean): RemoteViews {
+    val views = RemoteViews(context.packageName, flipperLayout(frame))
+    val theme = frame.prefs.theme
+    miniFaces(context, frame).forEachIndexed { index, face ->
+        if (index >= FACE_IDS.size) return@forEachIndexed
+        views.setImageViewBitmap(FACE_IDS[index], drawMiniFace(context, theme, face, widthPx, heightPx, wideReset))
+        views.setContentDescription(
+            FACE_IDS[index],
+            face.title + " " + face.rows.joinToString(" ") { it.label + " " + it.value },
+        )
+        views.setOnClickPendingIntent(FACE_IDS[index], flipIntent(context, MiniFlipReceiver.ACTION_NEXT, index))
+        views.setTextViewText(PAUSE_IDS[index], if (frame.prefs.miniPaused) "▶" else "❚❚")
+        views.setTextColor(PAUSE_IDS[index], theme.ink.toArgb())
+        views.setOnClickPendingIntent(PAUSE_IDS[index], flipIntent(context, MiniFlipReceiver.ACTION_PAUSE, index))
+    }
+    views.setInt(R.id.aiq_refresh, "setColorFilter", theme.ink.toArgb())
+    views.setOnClickPendingIntent(R.id.aiq_refresh, flipIntent(context, MiniFlipReceiver.ACTION_REFRESH, 0))
+    views.setDisplayedChild(R.id.aiq_flipper, startIndex.coerceIn(0, FACE_IDS.size - 1))
+    return views
+}
+
+private fun flipIntent(context: Context, action: String, face: Int): PendingIntent {
+    val intent = Intent(context, MiniFlipReceiver::class.java)
+        .setAction(action)
+        .putExtra(MiniFlipReceiver.EXTRA_FACE, face)
+    // One request code per button, or the system would hand every face the same intent.
+    val code = when (action) {
+        MiniFlipReceiver.ACTION_NEXT -> face
+        MiniFlipReceiver.ACTION_PAUSE -> 10 + face
+        else -> 20
+    }
+    return PendingIntent.getBroadcast(context, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+}
+
+/**
+ * The taps on the rotating one-row widget. They arrive as broadcasts because the faces are plain
+ * RemoteViews inside the launcher, not Glance nodes. The face that was tapped is the one on screen,
+ * which is how "next" and "pause here" know where they are.
+ */
+class MiniFlipReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val app = context.applicationContext
+        val face = intent.getIntExtra(EXTRA_FACE, 0)
+        val pending = goAsync()
+        scope.launch {
+            try {
+                val store = AiQuotaPrefs(app)
+                val now = System.currentTimeMillis()
+                when (intent.action) {
+                    ACTION_NEXT -> store.miniNextFrom(face, now)
+                    ACTION_PAUSE -> store.miniTogglePauseOn(face, now)
+                    ACTION_REFRESH -> {
+                        store.markRefreshRequested(now)
+                        TQuotaWidget().updateAll(app)
+                        SyncWorker.syncNow(app)
+                        return@launch
+                    }
+                }
+                TQuotaWidget().updateAll(app)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    companion object {
+        const val ACTION_NEXT = "app.aiquota.widget.MINI_NEXT"
+        const val ACTION_PAUSE = "app.aiquota.widget.MINI_PAUSE"
+        const val ACTION_REFRESH = "app.aiquota.widget.MINI_REFRESH"
+        const val EXTRA_FACE = "face"
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    }
+}
