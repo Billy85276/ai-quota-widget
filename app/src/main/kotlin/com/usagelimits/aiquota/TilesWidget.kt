@@ -330,7 +330,7 @@ private fun RotatingStrip(frame: TQuotaFrame, root: GlanceModifier, fontScale: F
 }
 
 /** Below this height (dp, at the default font) the one-row widget drops its name rows. */
-internal const val TINY_BELOW = 72f
+internal const val TINY_BELOW = 84f
 
 /** The bars the one-row widget draws, as the chosen setting asks. */
 internal fun miniCells(account: QuotaAccount, bars: MiniBars): List<QuotaCell> = when (bars) {

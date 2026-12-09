@@ -279,7 +279,7 @@ class TQuotaRenderTest {
     @Test fun `one row can be as short as one launcher cell`() {
         // Every size is tried and every failure is reported together, so one run shows them all.
         val failures = mutableListOf<String>()
-        listOf(40, 48, 56, 64, 70, 72, 84, 100, 139).forEach { height ->
+        listOf(40, 48, 56, 64, 70, 72, 80, 83, 84, 100, 139).forEach { height ->
             MiniScope.entries.forEach { scope ->
                 MiniBars.entries.forEach { bars ->
                     try {
