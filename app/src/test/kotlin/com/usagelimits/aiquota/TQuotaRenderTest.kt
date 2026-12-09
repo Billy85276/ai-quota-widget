@@ -290,8 +290,8 @@ class TQuotaRenderTest {
                 }
             }
         }
-        assertTrue("one-row widgets cut text:
-${failures.joinToString("
-")}", failures.isEmpty())
+        assertTrue("one-row widgets cut text:" + "
+" + failures.joinToString("
+"), failures.isEmpty())
     }
 }
