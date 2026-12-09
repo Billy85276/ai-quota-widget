@@ -68,6 +68,13 @@ adb shell am start -W -n "$PKG/com.usagelimits.MainActivity"
 sleep 15
 shot 3-after-update
 tap "設定"
+# The settings page grew a layout card: scroll to it for a picture, then on to the update card.
+adb shell input swipe 540 1700 540 500 400; sleep 2
+shot 3b-settings-layout
+adb shell input swipe 540 1700 540 300 400; sleep 1
+adb shell input swipe 540 1700 540 300 400; sleep 1
+adb shell input swipe 540 1700 540 300 400; sleep 1
+shot 3c-settings-more
 tap "檢查更新"
 sleep 8
 shot 4-up-to-date
