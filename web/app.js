@@ -12,7 +12,7 @@ const el = (id) => document.getElementById(id);
 // Antigravity 回傳的額度群組名稱是英文：能翻的翻成中文（Claude and GPT models → Claude 與 GPT 模型）。
 const zhPool = (label) => String(label ?? "").replace(/\bmodels?\b/gi, "模型").replace(/\s+and\s+/gi, " 與 ").replace(/\s+/g, " ").trim();
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const prefs = { theme: 5, mode: "已用", every: 5, clock: "24", primary: {}, open: {}, ...store.get("prefs", {}) };
+const prefs = { layout: "tiles", miniVendor: "all", miniBars: "both", miniPaused: false, theme: 5, mode: "已用", every: 5, clock: "24", primary: {}, open: {}, ...store.get("prefs", {}) };
 const savePrefs = () => store.set("prefs", prefs);
 const desktop = window.aiqDesktop || null;
 let trayCfg = null; // 桌面版的系統匣圖示設定（只有桌面版面板才有）
@@ -91,6 +91,111 @@ function card(vendor, wide) {
   return `<div class="card">${head(main, wide ? chip : "")}${bars(main, main, wide)}${main.error ? `<div class="err">${esc(main.error)}</div>` : ""}${loginBtn}${foot}${subs}</div>`;
 }
 
+// ---------- 版面：三格並排（tiles）／迷你（mini） ----------
+const LAYOUT_NAMES = { tiles: "三格並排", classic: "上一下二（舊）", mini: "迷你" };
+const MINI_VENDOR_NAMES = { all: "三家並排", claude: "Claude", codex: "Codex", antigravity: "Antigravity", rotate: "輪播" };
+const MINI_BAR_NAMES = { both: "5h＋週", five: "只 5h", week: "只週" };
+const longLabel = (pool) => (pool.longKind === "month" ? "月" : "週");
+// 單一視窗的數字：沒數字或「待更新」＝u 為 null，顯示 –；剩餘模式只改顯示，u 仍是已用。
+function stat(c, row) {
+  if (!c || c.used == null || isDue(c, row)) return { u: null, text: "–" };
+  let shown = prefs.mode === "已用" ? c.used : 100 - c.used;
+  shown = shown > 0 && shown < 1 ? 1 : shown > 99 && shown < 100 ? 99 : Math.round(shown);
+  return { u: c.used, text: shown + "%" };
+}
+// 最吃緊的視窗：5h 與週取已用較高者；其中一個沒數字就取另一個。
+function worst(main) {
+  const s5 = stat(main.short, main), sw = stat(main.long, main);
+  if (s5.u === null && sw.u === null) return { u: null, text: "–", label: "" };
+  if (s5.u === null) return { ...sw, label: longLabel(main) };
+  if (sw.u === null) return { ...s5, label: "5h" };
+  return s5.u > sw.u ? { ...s5, label: "5h" } : { ...sw, label: longLabel(main) };
+}
+const bigNum = (w) => `<div class="big"><b style="color:${w.u === null ? "var(--w-muted)" : color(w.u)}">${w.text}</b><small>${w.label}</small></div>`;
+const nextReset = (r) => [r.short, r.long].map((c) => c.resetAt).find((t) => t > Date.now());
+const loginRow = (vendor) => {
+  const viaDesktop = vendor === "antigravity" && backend.kind === "web";
+  return { msg: viaDesktop ? "需要桌面版" : "尚未登入", btn: viaDesktop ? "連接桌面版" : "登入" };
+};
+
+function tile(vendor) {
+  const meta = VENDORS[vendor], list = rowsFor(vendor), main = list[0];
+  if (!main) {
+    const lr = loginRow(vendor);
+    return `<div class="tile">${tileHead(meta, null)}<div class="big"><b style="color:var(--w-muted)">–</b></div>${bar("5h", { used: null }, {})}${bar("週", { used: null }, {})}<div class="err">${lr.msg}</div><button class="login" data-add="${vendor}">${lr.btn}</button></div>`;
+  }
+  const w = worst(main), next = nextReset(main), n = list.length - 1;
+  const chip = n > 0 ? `<button class="more" data-open="${vendor}">${prefs.open[vendor] ? "收合" : "+" + n}</button>` : "";
+  const loginBtn = main.needLogin && backend.kind === "local" ? `<button class="login" data-add="${vendor}">登入</button>` : "";
+  const nothing = empty(main, main) && !main.error ? `<div class="err">${main.fetchedAt ? "官方沒有回報用量" : "尚未連線"}</div>` : "";
+  return `<div class="tile">${tileHead(meta, main)}${bigNum(w)}${bar("5h", main.short, main)}${bar(longLabel(main), main.long, main)}${nothing}${main.error ? `<div class="err">${esc(main.error)}</div>` : ""}${loginBtn}<div class="foot"><span class="rs">${next ? "重置 " + clock(next) : ""}</span>${chip}</div></div>`;
+}
+const tileHead = (meta, a) => `<div class="thead">${getVendorIconSVG(meta.icon, 21)}${a ? planBadge(a) : ""}</div>`;
+
+// 其他帳號區：各家展開（prefs.open）後的非主帳號，點一列＝設為主帳號。
+function othersBlock() {
+  const rows = [];
+  for (const vendor of Object.keys(VENDORS)) {
+    if (!prefs.open[vendor]) continue;
+    for (const a of rowsFor(vendor).slice(1)) {
+      rows.push(`<div class="acc" data-primary="${vendor}:${a.id}" title="點一下設為主帳號">${getVendorIconSVG(VENDORS[vendor].icon, 15)}<span class="nm"><span class="mail">${esc(a.email || VENDORS[vendor].label)}</span>${planBadge(a)}</span>${bar("5h", a.short, a)}${bar(longLabel(a), a.long, a)}</div>`);
+    }
+  }
+  return rows.length ? `<div class="others"><div class="lbl">其他帳號</div>${rows.join("")}</div>` : "";
+}
+
+// 迷你：all 模式的每一小格。
+function miniTile(vendor) {
+  const meta = VENDORS[vendor], main = rowsFor(vendor)[0];
+  if (!main) return `<div class="tile mini-tile">${getVendorIconSVG(meta.icon, 19)}<div class="mini-val"><button class="link" data-add="${vendor}">${loginRow(vendor).btn}</button></div></div>`;
+  let val;
+  if (prefs.miniBars === "both") {
+    const a = stat(main.short, main), b = stat(main.long, main), lab = longLabel(main);
+    const line = (l, s) => `<div class="ml"><em>${l}</em><b style="color:${s.u === null ? "var(--w-muted)" : color(s.u)}">${s.text}</b></div>`;
+    val = line("5h", a) + line(lab, b);
+  } else {
+    const five = prefs.miniBars === "five", s = five ? stat(main.short, main) : stat(main.long, main);
+    val = `<div class="big"><b style="color:${s.u === null ? "var(--w-muted)" : color(s.u)}">${s.text}</b><small>${five ? "5h" : longLabel(main)}</small></div>`;
+  }
+  return `<div class="tile mini-tile" title="${esc(meta.label)}">${getVendorIconSVG(meta.icon, 19)}<div class="mini-val">${val}</div></div>`;
+}
+
+// 迷你：單一廠商的寬版一格。
+function miniWide(vendor) {
+  const meta = VENDORS[vendor], main = rowsFor(vendor)[0];
+  if (!main) {
+    const lr = loginRow(vendor);
+    return `<div class="tile mini-wide">${tileHead(meta, null)}<div class="err">${lr.msg}</div><button class="login" data-add="${vendor}">${lr.btn}</button></div>`;
+  }
+  const bs = (prefs.miniBars !== "week" ? bar("5h", main.short, main, true) : "") + (prefs.miniBars !== "five" ? bar(longLabel(main), main.long, main, true) : "");
+  return `<div class="tile mini-wide">${tileHead(meta, main)}${bs}${main.error ? `<div class="err">${esc(main.error)}</div>` : ""}</div>`;
+}
+
+// 輪播狀態與計時器：每次重畫都先清掉舊的，不疊加。
+let rotIdx = 0, rotTimer = 0, rotHover = false;
+const rotVendors = Object.keys(VENDORS);
+function rotStep(delta) {
+  rotIdx = (rotIdx + delta + rotVendors.length) % rotVendors.length;
+  renderCards();
+}
+function renderCards() {
+  clearInterval(rotTimer);
+  rotTimer = 0;
+  const box = el("cards");
+  if (prefs.layout === "classic") { box.innerHTML = `${card("claude", true)}<div class="cols">${card("codex")}${card("antigravity")}</div>`; return; }
+  if (prefs.layout === "mini") {
+    const mv = prefs.miniVendor;
+    if (mv === "all") box.innerHTML = `<div class="row3 mini-row">${rotVendors.map(miniTile).join("")}</div>`;
+    else if (mv === "rotate") {
+      const cur = rotVendors[rotIdx % rotVendors.length];
+      box.innerHTML = `${miniWide(cur)}<div class="rotbar"><button data-rot="-1" title="上一家">‹</button><span class="dots">${rotVendors.map((v, i) => `<i class="${i === rotIdx ? "on" : ""}"></i>`).join("")}</span><button data-rot="1" title="下一家">›</button><button data-pause title="暫停或繼續自動切換">${prefs.miniPaused ? "繼續" : "暫停"}</button></div>`;
+      if (!prefs.miniPaused) rotTimer = setInterval(() => { if (!rotHover && !document.hidden) rotStep(1); }, 6000);
+    } else box.innerHTML = miniWide(mv in VENDORS ? mv : "claude");
+    return;
+  }
+  box.innerHTML = `<div class="row3">${rotVendors.map(tile).join("")}</div>${othersBlock()}`;
+}
+
 function applyTheme(index) {
   const theme = THEMES[index] || THEMES[5];
   for (const [k, v] of Object.entries(theme.vars)) root.style.setProperty(k, v);
@@ -115,16 +220,23 @@ function renderPanels() {
   }
   if (panel === "settingsPanel") {
     const seg = (key, options, text = (o) => o) => `<div class="seg">${options.map((o) => `<button class="${prefs[key] === o ? "on" : ""}" data-pref="${key}" data-value="${o}">${text(o)}</button>`).join("")}</div>`;
-    el("settingsPanel").innerHTML = `<h2>設定</h2><div class="row">百分比顯示${seg("mode", ["已用", "剩餘"])}</div><div class="row">自動更新${seg("every", [5, 15, 30, 60], (m) => m + " 分")}</div><div class="row">時間格式${seg("clock", ["24", "12"], (o) => o + " 小時")}</div>` +
+    const miniRows = prefs.layout === "mini" ? `<div class="row">迷你顯示${seg("miniVendor", Object.keys(MINI_VENDOR_NAMES), (o) => MINI_VENDOR_NAMES[o])}</div><div class="row">迷你長條${seg("miniBars", Object.keys(MINI_BAR_NAMES), (o) => MINI_BAR_NAMES[o])}</div>` : "";
+    el("settingsPanel").innerHTML = `<h2>設定</h2><div class="row">版面${seg("layout", Object.keys(LAYOUT_NAMES), (o) => LAYOUT_NAMES[o])}</div>${miniRows}<div class="row">百分比顯示${seg("mode", ["已用", "剩餘"])}</div><div class="row">自動更新${seg("every", [5, 15, 30, 60], (m) => m + " 分")}</div><div class="row">時間格式${seg("clock", ["24", "12"], (o) => o + " 小時")}</div>` +
       (trayCfg ? trayRows() : "") + (backend.kind === "web" ? `<div class="row">帳號備份<div class="seg"><button id="export">匯出</button><button id="import">匯入</button></div></div>` : "");
   }
 }
 
-// 桌面版專用：系統匣圖示上的三家小圖要不要顯示、放上緣或下緣、多大。
+// 桌面版專用：系統匣圖示的樣式（長條／單一項目／雙排／固定圖示）、顯示哪一家、長條上的小圖。
 function trayRows() {
   const seg = (key, options) => `<div class="seg">${options.map(([value, text]) => `<button class="${trayCfg[key] === value ? "on" : ""}" data-tray="${key}:${value}">${text}</button>`).join("")}</div>`;
   const bars = trayCfg.mode === "bars";
-  return `<div class="row">系統匣圖示${seg("mode", [["bars", "動態長條"], ["focus", "最吃緊的一家"], ["app", "固定圖示"]])}</div>` +
+  const names = Object.entries(VENDORS).map(([vendor, meta]) => [vendor, meta.label]);
+  // 雙排：四顆按鈕＝「自動」＋三家；點家＝加入或移出，剛好選兩家才固定，其他情況都是自動挑最吃緊的兩家
+  const picked = trayCfg.dualVendors || [];
+  const dualSeg = `<div class="seg"><button class="${picked.length ? "" : "on"}" data-tray-dual="auto">自動</button>${names.map(([vendor, label]) => `<button class="${picked.includes(vendor) ? "on" : ""}" data-tray-dual="${vendor}">${label}</button>`).join("")}</div>`;
+  return `<div class="row">系統匣圖示${seg("mode", [["bars", "動態長條"], ["focus", "單一項目"], ["dual", "雙排"], ["app", "固定圖示"]])}</div>` +
+    (trayCfg.mode === "focus" ? `<div class="row">單一項目顯示${seg("focusVendor", [["auto", "最吃緊"], ...names])}</div>` : "") +
+    (trayCfg.mode === "dual" ? `<div class="row">雙排顯示（選兩家）${dualSeg}</div>` : "") +
     (bars ? `<div class="row">長條上的小圖${seg("logoPosition", [["off", "不顯示"], ["top", "上緣"], ["bottom", "下緣"]])}</div>` : "") +
     (bars && trayCfg.logoPosition !== "off" ? `<div class="row">小圖大小${seg("logoSize", [["small", "小"], ["medium", "中"], ["large", "大"]])}</div>` : "");
 }
@@ -138,7 +250,7 @@ function render() {
   el("refresh").classList.toggle("spin", busy);
   el("notice").hidden = !failure;
   el("notice").textContent = failure;
-  el("cards").innerHTML = `${card("claude", true)}<div class="cols">${card("codex")}${card("antigravity")}</div>`;
+  renderCards();
   renderPanels();
 }
 
@@ -256,11 +368,21 @@ document.addEventListener("click", async (event) => {
     accounts = await backend.accounts();
     return load(true);
   }
+  if (d.trayDual && desktop?.setTray) {
+    // 自動＝清空；點某一家＝加入或移出，超過兩家時把最早選的擠掉
+    const picked = d.trayDual === "auto" ? [] : (trayCfg.dualVendors || []).includes(d.trayDual) ? trayCfg.dualVendors.filter((v) => v !== d.trayDual) : [...(trayCfg.dualVendors || []), d.trayDual].slice(-2);
+    trayCfg = await desktop.setTray({ dualVendors: picked, mode: "dual" });
+    // 選了一家還沒選滿兩家：先記在畫面上，等選滿兩家才送出（送出前主程式視為自動）
+    trayCfg = { ...trayCfg, dualVendors: picked };
+    return renderPanels();
+  }
   if (d.tray && desktop?.setTray) {
     const [key, value] = d.tray.split(":");
     trayCfg = await desktop.setTray({ [key]: value });
     return renderPanels();
   }
+  if (d.rot) return rotStep(Number(d.rot));
+  if ("pause" in d) { prefs.miniPaused = !prefs.miniPaused; savePrefs(); return renderCards(); }
   if (d.pref) { prefs[d.pref] = d.pref === "every" ? Number(d.value) : d.value; schedule(); }
   else if (d.theme) { prefs.theme = Number(d.theme); panel = null; applyTheme(prefs.theme); }
   else if (d.open) prefs.open[d.open] = !prefs.open[d.open];
@@ -273,6 +395,21 @@ document.addEventListener("click", async (event) => {
   savePrefs();
   render();
 });
+// 輪播：滑鼠移上去暫停、左右滑動切換（位移超過 40px）。
+(() => {
+  const box = el("cards");
+  let startX = null;
+  box.addEventListener("mouseenter", () => { rotHover = true; });
+  box.addEventListener("mouseleave", () => { rotHover = false; });
+  box.addEventListener("pointerdown", (e) => { startX = e.clientX; });
+  box.addEventListener("pointerup", (e) => {
+    if (startX === null) return;
+    const dx = e.clientX - startX;
+    startX = null;
+    if (prefs.layout === "mini" && prefs.miniVendor === "rotate" && Math.abs(dx) > 40) rotStep(dx < 0 ? 1 : -1);
+  });
+  box.addEventListener("pointercancel", () => { startX = null; });
+})();
 // 滑過主題就預覽，移開還原成已選的那一款。
 el("themeMenu").addEventListener("mouseover", (event) => { const item = event.target.closest("[data-theme]"); if (item) applyTheme(Number(item.dataset.theme)); });
 el("themeMenu").addEventListener("mouseleave", () => applyTheme(prefs.theme));

@@ -23,8 +23,9 @@ const BARS = [[1, 5], [6, 10], [11, 15]]; // 三根寬 4 的長條，左右各�
 const TOP = 1, BOTTOM = 15, RADIUS = 1;
 const VENDORS = ["claude", "codex", "antigravity"];
 const LOGO_SIZES = { small: 4, medium: 5, large: 16 / 3 }; // 小圖邊長（16 格座標）；large＝剛好占滿三分之一寬
-// mode：bars＝三根長條（可加小圖）；focus＝只畫最吃緊的那一家（大圖＋一條橫條）；app＝固定的程式圖示（由主程式處理）
-const DEFAULTS = { mode: "bars", logoPosition: "off", logoSize: "medium", lightTaskbar: false }; // logoPosition：off／top／bottom
+// mode：bars＝三根長條（可加小圖）；focus＝只畫一家（大圖＋數字＋一條橫條）；dual＝雙排，畫兩家（每排小圖＋有顏色的數字）；app＝固定的程式圖示（由主程式處理）
+// focusVendor：focus 要畫哪一家（auto＝最吃緊的那一家）；dualVendors：dual 要畫哪兩家（空陣列＝最吃緊的兩家）
+const DEFAULTS = { mode: "bars", logoPosition: "off", logoSize: "medium", lightTaskbar: false, focusVendor: "auto", dualVendors: [] }; // logoPosition：off／top／bottom
 const MISSING_ALPHA = 0.3; // 沒有數據的那一家：小圖淡淡地放著、長條畫成空的
 
 
@@ -65,9 +66,21 @@ function sampleLogo(data, size, u, v) {
   return [out[0] / alpha, out[1] / alpha, out[2] / alpha, alpha];
 }
 
+/** 雙排要畫哪兩家（回傳兩個家的索引、依 Claude／Codex／Antigravity 的順序）：指定了兩家就照指定；否則取最吃緊的兩家（沒數據的排後面）。 */
+function dualPick(usedList, wanted) {
+  const chosen = Array.isArray(wanted) ? [...new Set(wanted.map((v) => VENDORS.indexOf(v)).filter((i) => i >= 0))] : [];
+  if (chosen.length === 2) return chosen.sort((a, b) => a - b);
+  const ranked = [0, 1, 2].sort((a, b) => {
+    const ka = isKnown(usedList[a]), kb = isKnown(usedList[b]);
+    if (ka !== kb) return ka ? -1 : 1;
+    return ka ? usedList[b] - usedList[a] || a - b : a - b;
+  });
+  return ranked.slice(0, 2).sort((a, b) => a - b);
+}
+
 /** 把要畫的東西排成清單（先出現的先贏）：每一項 hit(x, y) 回傳 [r,g,b,a(0–1)] 或 null。 */
 function layout(usedList, options) {
-  const { mode, logoPosition, logoSize, lightTaskbar } = { ...DEFAULTS, ...options };
+  const { mode, logoPosition, logoSize, lightTaskbar, focusVendor, dualVendors } = { ...DEFAULTS, ...options };
   const logos = require("./logos");
   const logoItem = (vendorIndex, x0, y0, w, h, dim) => ({
     hit: (x, y) => {
@@ -83,14 +96,15 @@ function layout(usedList, options) {
   const items = [];
 
   if (mode === "focus") {
-    // 只畫最吃緊的那一家：左上大圖、右邊兩位數字（已用 %）、下面一條粗橫條（寬度＝已用比例、顏色＝狀況）。
+    // 只畫一家（預設最吃緊的那一家，也可以指定）：左上大圖、右邊兩位數字（已用 %）、下面一條粗橫條（寬度＝已用比例、顏色＝狀況）。
     // 全部以 16×16 的整數格設計，100% 縮放（16 像素）下每個點都落在像素格上，才看得清楚。
-    let best = -1;
-    usedList.forEach((used, i) => { if (isKnown(used) && (best < 0 || used > usedList[best])) best = i; });
-    const known = best >= 0;
+    // 指定的那一家沒有數據時：還是畫那一家的淡淡小圖＋「--」，不要偷偷換成別家。
+    let best = VENDORS.indexOf(focusVendor);
+    if (best < 0) usedList.forEach((used, i) => { if (isKnown(used) && (best < 0 || used > usedList[best])) best = i; });
+    const known = best >= 0 && isKnown(usedList[best]);
     const used = known ? Math.min(100, Math.max(0, usedList[best])) : 0;
     const ink = lightTaskbar ? [31, 41, 55] : [248, 250, 252];
-    items.push(logoItem(known ? best : 0, 0, 0, 8, 8, !known));
+    items.push(logoItem(best >= 0 ? best : 0, 0, 0, 8, 8, !known));
     const text = known ? String(Math.min(99, Math.round(used))) : "--";
     const digits = text.split("");
     const width = digits.length * 3 + (digits.length - 1); // 兩位數＝7 格；一位數靠右對齊
@@ -106,6 +120,30 @@ function layout(usedList, options) {
     const fillRight = known ? x0 + Math.max(2, (used / 100) * (x1 - x0)) : x0;
     if (known) items.push({ hit: (px, py) => (px < fillRight && insideRoundedRect(px, py, x0, y0, x1, y1, 1.2) ? [...COLORS[level(used)], 1] : null) });
     items.push({ hit: (px, py) => (insideRoundedRect(px, py, x0, y0, x1, y1, 1.2) ? [...TRACK, known ? 0.5 : 0.6] : null) });
+    return items;
+  }
+
+  if (mode === "dual") {
+    // 雙排：兩家各一排（每排高 7 格）。左邊 7×7 小圖，右邊兩位數字（已用 %），數字的顏色＝狀況，掃一眼就知道哪家快滿。
+    const picks = dualPick(usedList, dualVendors);
+    const ink = lightTaskbar ? [31, 41, 55] : [248, 250, 252];
+    picks.forEach((vendorIndex, row) => {
+      const top = row === 0 ? 0 : 9;
+      const used = usedList[vendorIndex];
+      const known = isKnown(used);
+      items.push(logoItem(vendorIndex, 0, top, 7, 7, !known));
+      const digits = (known ? String(Math.min(99, Math.round(Math.max(0, used)))) : "--").split("");
+      const color = known ? COLORS[level(used)] : ink;
+      const width = digits.length * 3 + (digits.length - 1);
+      let x = 16 - width;
+      for (const digit of digits) {
+        const left = x;
+        DIGITS[digit].forEach((cells, dy) => [...cells].forEach((cell, dx) => {
+          if (cell === "#") items.push({ hit: (px, py) => (px >= left + dx && px < left + dx + 1 && py >= top + 1 + dy && py < top + 2 + dy ? [...color, known ? 1 : 0.55] : null) });
+        }));
+        x += 4;
+      }
+    });
     return items;
   }
 
@@ -199,4 +237,4 @@ function encodePng(size, rgba) {
 /** 一張系統匣圖示的 PNG。 */
 const png = (size, usedList, options) => encodePng(size, pixels(size, usedList, options));
 
-module.exports = { png, pixels, level, COLORS, LOGO_SIZES, DEFAULTS, isKnown };
+module.exports = { png, pixels, level, dualPick, COLORS, LOGO_SIZES, DEFAULTS, VENDORS, isKnown };

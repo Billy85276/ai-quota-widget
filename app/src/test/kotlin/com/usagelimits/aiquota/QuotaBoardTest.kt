@@ -125,4 +125,17 @@ class QuotaBoardTest {
         assertEquals(0, TQuotaMetrics.extraRows(260f, 1f))
         assertEquals(2, TQuotaMetrics.extraRows(350f, 1f))
     }
+
+    @Test fun `the big figure is the tighter window and the plan drops the service name`() {
+        val board = build(
+            usage("c", ProviderId.CLAUDE, window("5", WindowCategory.FIVE_HOUR, 30.0), window("w", WindowCategory.WEEKLY, 91.0)),
+            usage("x", ProviderId.CODEX, window("5", WindowCategory.FIVE_HOUR, 64.0), window("w", WindowCategory.WEEKLY, 18.0)),
+            usage("g", ProviderId.ANTIGRAVITY, window("w", WindowCategory.WEEKLY, 23.0)),
+        )
+        assertEquals(CellKind.WEEKLY, board.column(ProviderId.CLAUDE).primary!!.main.tightest()!!.kind)
+        assertEquals(CellKind.FIVE_HOUR, board.column(ProviderId.CODEX).primary!!.main.tightest()!!.kind)
+        // Only one window has a figure: that one leads.
+        assertEquals(23.0, board.column(ProviderId.ANTIGRAVITY).primary!!.main.tightest()!!.usedPercent!!, 0.0)
+        assertEquals("", board.column(ProviderId.CLAUDE).primary!!.planLabel())
+    }
 }

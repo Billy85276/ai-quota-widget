@@ -59,6 +59,7 @@ fun AiQuotaSettings() {
         // With the richer finish each card sits under a heading, so the groups are easy to tell apart.
         if (polish) SectionHeader(stringResource(R.string.ui_section_widget))
         ThemeCard()
+        LayoutCard()
         if (polish) SectionHeader(stringResource(R.string.aiq_update_channel))
         VersionCard()
     }
@@ -174,6 +175,105 @@ private fun ThemeCard() {
             style = MaterialTheme.typography.bodySmall,
             color = UsageColors.Muted,
         )
+    }
+}
+
+/** Picks the widget's layout; the preview above the choices redraws the moment one is tapped. */
+@Composable
+private fun LayoutCard() {
+    val context = LocalContext.current
+    val store = remember { AiQuotaPrefs(context.applicationContext) }
+    val prefs by store.prefs.collectAsState(initial = WidgetPrefs())
+    val scope = rememberCoroutineScope()
+    val container = (context.applicationContext as? com.usagelimits.UsageLimitsApp)?.container
+    val usage by (container?.repository?.observeAccountUsage() ?: kotlinx.coroutines.flow.flowOf(emptyList<com.usagelimits.core.database.AccountUsage>()))
+        .collectAsState(initial = emptyList())
+    val tiles = remember(usage, prefs.primaryByProvider) {
+        previewTiles(QuotaBoardBuilder.build(usage, prefs.primaryByProvider, System.currentTimeMillis(), Long.MAX_VALUE))
+    }
+    // Every choice is saved on the tap, the widget repaints, and the rotation timer follows the setting.
+    fun commit(change: suspend () -> Unit) {
+        scope.launch {
+            change()
+            TQuotaWidget().updateAll(context.applicationContext)
+            MiniRotateWorker.schedule(context.applicationContext)
+        }
+    }
+    UsageCard(Modifier.entrance("settings:layout", 2)) {
+        Text(stringResource(R.string.aiq_layout), style = MaterialTheme.typography.titleMedium, color = UsageColors.Ink)
+        Spacer(Modifier.height(4.dp))
+        Text(stringResource(R.string.aiq_preview), style = MaterialTheme.typography.bodySmall, color = UsageColors.Muted)
+        Spacer(Modifier.height(8.dp))
+        WidgetPreview(prefs, tiles)
+        Spacer(Modifier.height(12.dp))
+        Choices(
+            listOf(LayoutMode.TILES to stringResource(R.string.aiq_layout_tiles), LayoutMode.CLASSIC to stringResource(R.string.aiq_layout_classic)),
+            prefs.layout,
+        ) { picked -> commit { store.setLayout(picked) } }
+        if (prefs.layout == LayoutMode.TILES) {
+            Spacer(Modifier.height(14.dp))
+            Text(stringResource(R.string.aiq_mini_scope), style = MaterialTheme.typography.titleSmall, color = UsageColors.Ink)
+            Spacer(Modifier.height(6.dp))
+            Choices(
+                listOf(
+                    MiniScope.ALL to stringResource(R.string.aiq_mini_all),
+                    MiniScope.CLAUDE to "Claude",
+                    MiniScope.CODEX to "Codex",
+                    MiniScope.ANTIGRAVITY to "Antigravity",
+                    MiniScope.ROTATE to stringResource(R.string.aiq_mini_rotate),
+                ),
+                prefs.miniScope,
+            ) { picked -> commit { store.setMiniScope(picked) } }
+            Spacer(Modifier.height(14.dp))
+            Text(stringResource(R.string.aiq_mini_bars), style = MaterialTheme.typography.titleSmall, color = UsageColors.Ink)
+            Spacer(Modifier.height(6.dp))
+            Choices(
+                listOf(
+                    MiniBars.BOTH to stringResource(R.string.aiq_mini_both),
+                    MiniBars.FIVE to stringResource(R.string.aiq_mini_five),
+                    MiniBars.WEEK to stringResource(R.string.aiq_mini_week),
+                ),
+                prefs.miniBars,
+            ) { picked -> commit { store.setMiniBars(picked) } }
+            if (prefs.miniScope == MiniScope.ROTATE) {
+                Spacer(Modifier.height(14.dp))
+                Text(stringResource(R.string.aiq_rotate_every), style = MaterialTheme.typography.titleSmall, color = UsageColors.Ink)
+                Spacer(Modifier.height(6.dp))
+                Choices(
+                    listOf(1, 5, 15, 30).map { it to stringResource(R.string.aiq_minutes, it) },
+                    prefs.rotateMinutes,
+                ) { picked -> commit { store.setRotateMinutes(picked) } }
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.aiq_rotate_hint), style = MaterialTheme.typography.bodySmall, color = UsageColors.Muted)
+            }
+        }
+    }
+}
+
+/** A row of choices, three to a line; the chosen one has a heavy border. */
+@Composable
+private fun <T> Choices(items: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.chunked(3).forEach { line ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                line.forEach { (value, label) ->
+                    val chosen = value == selected
+                    val shape = RoundedCornerShape(12.dp)
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(shape)
+                            .border(if (chosen) 3.dp else 1.dp, if (chosen) UsageColors.Ink else UsageColors.Rule, shape)
+                            .selectable(selected = chosen, role = Role.RadioButton) { onPick(value) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, style = MaterialTheme.typography.bodyMedium, color = UsageColors.Ink, maxLines = 1)
+                    }
+                }
+                repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
     }
 }
 

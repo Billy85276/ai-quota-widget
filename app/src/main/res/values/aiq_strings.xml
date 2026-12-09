@@ -60,4 +60,19 @@
     <string name="aiq_clock_format">Time format</string>
     <string name="aiq_clock_24">24-hour</string>
     <string name="aiq_clock_12">12-hour (am/pm)</string>
+    <string name="aiq_other_accounts">Other accounts</string>
+    <string name="aiq_layout">Widget layout</string>
+    <string name="aiq_layout_tiles">Three tiles</string>
+    <string name="aiq_layout_classic">Classic (one over two)</string>
+    <string name="aiq_mini_scope">One-row widget shows</string>
+    <string name="aiq_mini_all">All three</string>
+    <string name="aiq_mini_rotate">Rotate</string>
+    <string name="aiq_mini_bars">Bars</string>
+    <string name="aiq_mini_both">5h + week</string>
+    <string name="aiq_mini_five">5h only</string>
+    <string name="aiq_mini_week">Week only</string>
+    <string name="aiq_rotate_every">Rotate every</string>
+    <string name="aiq_minutes">%1$d min</string>
+    <string name="aiq_preview">Preview (updates as you choose)</string>
+    <string name="aiq_rotate_hint">Tap the widget for the next service; ❚❚ pauses. Home screens keep swipes for themselves, so a swipe is not possible on an Android widget.</string>
 </resources>

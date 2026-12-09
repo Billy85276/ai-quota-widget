@@ -159,3 +159,30 @@ object QuotaBoardBuilder {
         )
     }
 }
+
+/** Which service the one-row widget shows while it rotates. Pure, so it is unit tested. */
+object MiniRotation {
+    /**
+     * The service on screen: [baseIndex] at [anchorAt], then one step forward every [periodMs]
+     * unless paused. Counting from a stored moment means a repaint at any time lands on the same answer.
+     */
+    fun index(count: Int, baseIndex: Int, paused: Boolean, anchorAt: Long, periodMs: Long, nowMs: Long): Int {
+        if (count <= 0) return 0
+        val steps = if (paused || periodMs <= 0 || anchorAt <= 0 || nowMs <= anchorAt) 0L else (nowMs - anchorAt) / periodMs
+        return Math.floorMod(baseIndex.toLong() + steps, count.toLong()).toInt()
+    }
+}
+
+/** The window that is closest to running out: the one big figure a tile leads with. Null when none has a figure. */
+fun QuotaPool.tightest(): QuotaCell? =
+    listOf(short, long).filter { it.state == CellState.OK && it.usedPercent != null }.maxByOrNull { it.usedPercent ?: 0.0 }
+
+/** The plan on its own, without the service name the icon already says: "Claude Max" becomes "Max". */
+fun QuotaAccount.planLabel(): String {
+    val name = when (provider) {
+        ProviderId.CODEX -> "Codex"
+        else -> provider.displayName
+    }
+    val rest = title.trim()
+    return (if (rest.startsWith(name, ignoreCase = true)) rest.substring(name.length) else rest).trim()
+}

@@ -29,7 +29,7 @@ git fetch upstream && git merge upstream/main
 
 2. 在 GitHub 倉庫 Settings → Secrets 新增：`ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_PASSWORD`（別名固定 `aiquota`，見 `.github/workflows/build.yml`）。
 3. 推到 `main`，GitHub Actions 的 `build` 會建置簽章 APK、跑測試、產生小工具畫面截圖。版號 `versionCode = 1000 + 執行次數`，只能往上。
-4. 沒設簽章時 release 會退回倉庫內公開的 `app/debug.keystore`，**不可拿來發布**。
+4. 這個 CI 缺少上面三個 Secrets 會直接失敗（fork 後第一次建置失敗是正常的，先設好 Secrets 再重跑）。本機自己建置時若沒設簽章，release 會退回倉庫內公開的 `app/debug.keystore`，**不可拿來發布**。
 
 ## 2. 換成自己的網址
 

@@ -111,6 +111,7 @@ class TQuotaWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        MiniRotateWorker.schedule(context, replace = false)
         val frames = observeFrames(context)
         val initial = frames.first()
         provideContent {
@@ -126,7 +127,7 @@ class TQuotaWidgetReceiver : UsageWidgetReceiver() {
 
 /** A size that holds text, grown with the system font so larger text is never cut. */
 @Composable
-private fun sized(base: Int): Dp =
+internal fun sized(base: Int): Dp =
     (base * LocalContext.current.resources.configuration.fontScale.coerceAtLeast(1f)).dp
 
 /** Reads only the local cache and preferences: no provider calls and no credentials. */
@@ -168,6 +169,12 @@ internal fun TQuotaContent(frame: TQuotaFrame) {
     val root = GlanceModifier.fillMaxSize()
         .background(ImageProvider(theme.panel))
         .clickable(actionStartActivity(ExternalRequest.openOverview(context)))
+
+    // The default look: three equal tiles. The earlier one-over-two shape stays available as "classic".
+    if (frame.prefs.layout == LayoutMode.TILES) {
+        TilesContent(frame, root, size.width.value, usableHeight, fontScale)
+        return
+    }
 
     when (density) {
         Density.MINI -> Column(
@@ -256,7 +263,7 @@ internal fun noDataReason(context: Context, kind: NoData): String = context.getS
 
 /** A bar with only its faint track: nothing is filled and no figure is written. */
 @Composable
-private fun EmptyTrack(theme: WidgetTheme, modifier: GlanceModifier) {
+internal fun EmptyTrack(theme: WidgetTheme, modifier: GlanceModifier) {
     LinearProgressIndicator(
         progress = 0f,
         modifier = modifier,
@@ -282,7 +289,7 @@ private fun visibleExtras(frame: TQuotaFrame, column: QuotaColumn, budget: Int):
     if (column.provider.id in frame.prefs.expanded) minOf(extrasOf(column).size, budget.coerceAtLeast(0)) else 0
 
 @Composable
-private fun Header(frame: TQuotaFrame) {
+internal fun Header(frame: TQuotaFrame) {
     val context = LocalContext.current
     val theme = frame.prefs.theme
     val board = frame.board
@@ -324,13 +331,13 @@ private fun Header(frame: TQuotaFrame) {
 }
 
 /** "name@gmail.com" becomes "n***@gmail.com"; anything else is shown as is. */
-private fun maskLabel(label: String): String {
+internal fun maskLabel(label: String): String {
     val at = label.indexOf('@')
     return if (at > 0) label.take(1) + "***" + label.substring(at) else label
 }
 
 @Composable
-private fun RefreshButton(theme: WidgetTheme, side: Dp) {
+internal fun RefreshButton(theme: WidgetTheme, side: Dp) {
     val context = LocalContext.current
     Box(
         GlanceModifier.size(side).background(ImageProvider(R.drawable.aiq_chip))
@@ -474,7 +481,7 @@ private fun MoreChip(
 }
 
 @Composable
-private fun Bar(
+internal fun Bar(
     frame: TQuotaFrame,
     cell: QuotaCell,
     wide: Boolean,
@@ -586,28 +593,28 @@ internal fun shownPercent(cell: QuotaCell, mode: PercentDisplay): Int? {
     }
 }
 
-private fun green(theme: WidgetTheme) = if (theme.light) Color(0xFF047857) else Color(0xFF34D399)
+internal fun green(theme: WidgetTheme) = if (theme.light) Color(0xFF047857) else Color(0xFF34D399)
 
-private fun usageColor(theme: WidgetTheme, used: Double): Color = when {
+internal fun usageColor(theme: WidgetTheme, used: Double): Color = when {
     used >= 95 -> Color(0xFFEF4444)
     used >= 80 -> Color(0xFFF97316)
     used >= 60 -> if (theme.light) Color(0xFFB45309) else Color(0xFFEAB308)
     else -> green(theme)
 }
 
-private fun kindLabel(kind: CellKind): Int = when (kind) {
+internal fun kindLabel(kind: CellKind): Int = when (kind) {
     CellKind.FIVE_HOUR -> R.string.aiq_five_hour
     CellKind.WEEKLY -> R.string.aiq_week
     CellKind.MONTHLY -> R.string.aiq_month
 }
 
-private fun icon(provider: ProviderId): Int = when (provider) {
+internal fun icon(provider: ProviderId): Int = when (provider) {
     ProviderId.CLAUDE -> R.drawable.aiq_ic_claude
     ProviderId.CODEX -> R.drawable.aiq_ic_codex
     else -> R.drawable.aiq_ic_antigravity
 }
 
-private fun resetNote(context: Context, pool: QuotaPool, nowMs: Long, use24h: Boolean): String {
+internal fun resetNote(context: Context, pool: QuotaPool, nowMs: Long, use24h: Boolean): String {
     if (pool.short.state == CellState.DUE || pool.long.state == CellState.DUE) {
         return context.getString(R.string.aiq_due)
     }
@@ -633,16 +640,16 @@ internal fun clockTime(at: Long, nowMs: Long, use24h: Boolean = true): String {
     return if (use24h || chinese12) text else text.lowercase(Locale.US)
 }
 
-private fun text(color: Color, size: Int, weight: FontWeight = FontWeight.Normal, align: TextAlign? = null) =
+internal fun text(color: Color, size: Int, weight: FontWeight = FontWeight.Normal, align: TextAlign? = null) =
     TextStyle(color = ColorProvider(color), fontSize = size.sp, fontWeight = weight, textAlign = align)
 
-private fun openAccount(context: Context, accountId: String): Action = actionStartActivity(
+internal fun openAccount(context: Context, accountId: String): Action = actionStartActivity(
     Intent(context, UsageLimitsActivity::class.java)
         .putExtra(ExternalRequest.EXTRA_ACCOUNT_ID, accountId),
 )
 
-private val ProviderKey = ActionParameters.Key<String>("aiq.provider")
-private val AccountKey = ActionParameters.Key<String>("aiq.account")
+internal val ProviderKey = ActionParameters.Key<String>("aiq.provider")
+internal val AccountKey = ActionParameters.Key<String>("aiq.account")
 
 class QuotaRefreshAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
@@ -676,5 +683,36 @@ class SetPrimaryAction : ActionCallback {
         val account = parameters[AccountKey] ?: return
         AiQuotaPrefs(context).setPrimary(provider, account)
         TQuotaWidget().updateAll(context)
+    }
+}
+
+class CyclePrimaryAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val provider = ProviderId.fromId(parameters[ProviderKey]) ?: return
+        val container = (context.applicationContext as? UsageLimitsApp)?.container ?: return
+        val ids = container.repository.observeAccountUsage().first()
+            .filter { it.account.provider == provider }.map { it.account.localId }
+        if (ids.size < 2) return
+        val store = AiQuotaPrefs(context)
+        val current = store.prefs.first().primaryByProvider[provider.id] ?: ids.first()
+        val next = ids[(ids.indexOf(current).coerceAtLeast(0) + 1) % ids.size]
+        store.setPrimary(provider, next)
+        TQuotaWidget().updateAll(context)
+    }
+}
+
+class MiniNextAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        AiQuotaPrefs(context).miniNext(System.currentTimeMillis())
+        TQuotaWidget().updateAll(context)
+        MiniRotateWorker.schedule(context)
+    }
+}
+
+class MiniPauseAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        AiQuotaPrefs(context).miniTogglePause(System.currentTimeMillis())
+        TQuotaWidget().updateAll(context)
+        MiniRotateWorker.schedule(context)
     }
 }

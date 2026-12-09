@@ -60,4 +60,19 @@
     <string name="aiq_clock_format">時間格式</string>
     <string name="aiq_clock_24">24 小時制</string>
     <string name="aiq_clock_12">12 小時制</string>
+    <string name="aiq_other_accounts">其他帳號</string>
+    <string name="aiq_layout">小工具版面</string>
+    <string name="aiq_layout_tiles">三格並排</string>
+    <string name="aiq_layout_classic">上一下二（舊版）</string>
+    <string name="aiq_mini_scope">迷你小工具顯示</string>
+    <string name="aiq_mini_all">三家並排</string>
+    <string name="aiq_mini_rotate">輪播</string>
+    <string name="aiq_mini_bars">長條</string>
+    <string name="aiq_mini_both">5 時＋週</string>
+    <string name="aiq_mini_five">只看 5 時</string>
+    <string name="aiq_mini_week">只看週</string>
+    <string name="aiq_rotate_every">輪播間隔</string>
+    <string name="aiq_minutes">%1$d 分</string>
+    <string name="aiq_preview">預覽（選了就即時更新）</string>
+    <string name="aiq_rotate_hint">點小工具換下一家，❚❚ 暫停。桌面會搶走滑動手勢，所以 Android 小工具沒辦法用滑的。</string>
 </resources>

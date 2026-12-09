@@ -18,16 +18,22 @@ const VENDOR_ORDER = ["claude", "codex", "antigravity"];
 // 系統匣圖示：三根長條（Claude／Codex／Antigravity），高度與顏色隨用量變化；各種螢幕縮放都附上對應大小。
 // 系統匣圖示設定（小圖放上緣／下緣、大小），存在使用者資料夾。
 const trayFile = () => path.join(app.getPath("userData"), "tray-settings.json");
-const MODES = ["bars", "focus", "app"], POSITIONS = ["off", "top", "bottom"], SIZES = Object.keys(trayIcon.LOGO_SIZES);
-let traySettings = { ...trayIcon.DEFAULTS };
+const MODES = ["bars", "focus", "dual", "app"], FOCUS_VENDORS = ["auto", ...VENDOR_ORDER], POSITIONS = ["off", "top", "bottom"], SIZES = Object.keys(trayIcon.LOGO_SIZES);
+let traySettings = { ...trayIcon.DEFAULTS, dualVendors: [] };
 let lastUsed = [null, null, null];
+// 把一份設定裡合法的欄位挑出來放進 traySettings（讀檔與面板送來的都走這裡，不合法的一律忽略）。
+function applyTrayFields(next) {
+  if (MODES.includes(next?.mode)) traySettings.mode = next.mode;
+  if (POSITIONS.includes(next?.logoPosition)) traySettings.logoPosition = next.logoPosition;
+  if (SIZES.includes(next?.logoSize)) traySettings.logoSize = next.logoSize;
+  if (FOCUS_VENDORS.includes(next?.focusVendor)) traySettings.focusVendor = next.focusVendor;
+  if (Array.isArray(next?.dualVendors)) {
+    const two = [...new Set(next.dualVendors.filter((v) => VENDOR_ORDER.includes(v)))];
+    traySettings.dualVendors = two.length === 2 ? two : []; // 不是剛好兩家＝自動挑最吃緊的兩家
+  }
+}
 function loadTraySettings() {
-  try {
-    const saved = JSON.parse(fs.readFileSync(trayFile(), "utf8"));
-    if (MODES.includes(saved.mode)) traySettings.mode = saved.mode;
-    if (POSITIONS.includes(saved.logoPosition)) traySettings.logoPosition = saved.logoPosition;
-    if (SIZES.includes(saved.logoSize)) traySettings.logoSize = saved.logoSize;
-  } catch {}
+  try { applyTrayFields(JSON.parse(fs.readFileSync(trayFile(), "utf8"))); } catch {}
 }
 // 工作列是淺色還是深色（決定數字用什麼顏色）：讀 Windows 的個人化設定。
 function taskbarIsLight() {
@@ -47,9 +53,7 @@ function trayImage(usedList) {
 ipcMain.handle("aiq:getTray", () => traySettings);
 ipcMain.handle("aiq:setTray", (event, next) => {
   if (!win || event.sender !== win.webContents) return traySettings;
-  if (MODES.includes(next?.mode)) traySettings.mode = next.mode;
-  if (POSITIONS.includes(next?.logoPosition)) traySettings.logoPosition = next.logoPosition;
-  if (SIZES.includes(next?.logoSize)) traySettings.logoSize = next.logoSize;
+  applyTrayFields(next);
   try { fs.writeFileSync(trayFile(), JSON.stringify(traySettings)); } catch {}
   tray?.setImage(trayImage(lastUsed));
   return traySettings;

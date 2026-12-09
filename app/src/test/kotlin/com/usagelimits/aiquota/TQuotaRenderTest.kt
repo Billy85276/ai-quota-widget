@@ -80,10 +80,17 @@ class TQuotaRenderTest {
         ),
     )
 
-    private fun frame(theme: WidgetTheme, expanded: Set<String> = emptySet(), data: List<AccountUsage> = sample, labelSize: Int = 1) =
+    private fun frame(
+        theme: WidgetTheme, expanded: Set<String> = emptySet(), data: List<AccountUsage> = sample, labelSize: Int = 1,
+        layout: LayoutMode = LayoutMode.CLASSIC, miniScope: MiniScope = MiniScope.ALL, miniBars: MiniBars = MiniBars.BOTH,
+        miniIndex: Int = 0,
+    ) =
         TQuotaFrame(
             board = QuotaBoardBuilder.build(data, emptyMap(), now, 3_600_000),
-            prefs = WidgetPrefs(theme = theme, expanded = expanded, labelSize = labelSize),
+            prefs = WidgetPrefs(
+                theme = theme, expanded = expanded, labelSize = labelSize, layout = layout,
+                miniScope = miniScope, miniBars = miniBars, miniIndex = miniIndex,
+            ),
             mode = PercentDisplay.USED,
             nowMs = now,
         )
@@ -206,4 +213,42 @@ class TQuotaRenderTest {
     }
 
     @Test fun `nothing signed in yet`() = render("empty", 360, 270, frame(WidgetTheme.EMERALD, data = emptyList()))
+
+    // The default look: three equal tiles.
+    private fun tiles(theme: WidgetTheme, data: List<AccountUsage> = sample, labelSize: Int = 1) =
+        frame(theme, data = data, labelSize = labelSize, layout = LayoutMode.TILES)
+
+    @Test fun `tiles at every height where the layout changes keep their text whole`() {
+        listOf(100, 112, 135, 136, 150, 169, 170, 190, 205, 230, 260, 300, 380).forEach { height ->
+            render("tiles-$height", 360, height, tiles(WidgetTheme.AURORA))
+        }
+    }
+
+    @Test fun `tiles in a light theme and with large labels`() {
+        render("tiles-arctic", 360, 200, tiles(WidgetTheme.ARCTIC))
+        listOf(120, 190, 300).forEach { render("tiles-labels-large-$it", 360, it, tiles(WidgetTheme.ARCTIC, labelSize = 2)) }
+    }
+
+    @Test fun `tiles step down with larger system fonts`() {
+        RuntimeEnvironment.setFontScale(1.3f)
+        listOf(112, 180, 230, 300, 380).forEach { height -> render("tiles-font130-$height", 360, height, tiles(WidgetTheme.SAKURA)) }
+    }
+
+    @Test fun `tiles with nothing to measure and nothing signed in`() {
+        listOf(112, 180, 270).forEach { render("tiles-nodata-$it", 360, it, tiles(WidgetTheme.AURORA, nothingToMeasure)) }
+        render("tiles-empty", 360, 270, tiles(WidgetTheme.EMERALD, emptyList()))
+        render("tiles-narrow", 260, 250, tiles(WidgetTheme.SLATE))
+    }
+
+    @Test fun `one-row widget in every scope and bar choice`() {
+        MiniScope.entries.forEach { scope ->
+            MiniBars.entries.forEach { bars ->
+                render(
+                    "mini-${scope.id}-${bars.id}", 360, 100,
+                    frame(WidgetTheme.MINT, layout = LayoutMode.TILES, miniScope = scope, miniBars = bars, miniIndex = 1),
+                )
+            }
+        }
+        render("mini-rotate-nodata", 360, 100, frame(WidgetTheme.AURORA, data = nothingToMeasure, layout = LayoutMode.TILES, miniScope = MiniScope.ROTATE))
+    }
 }

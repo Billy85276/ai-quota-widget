@@ -74,6 +74,53 @@ test("只顯示最吃緊的一家：左上大圖、右邊兩位數字、下面�
   assert.ok(pixel(none, size, 8, 12)[3] > 100 && pixel(none, size, 8, 12)[3] < 200, "空橫條只有半透明底");
 });
 
+test("單一項目可以指定要顯示哪一家：不是最吃緊的也照指定", () => {
+  const size = 16;
+  // Antigravity 最吃緊（97），但指定顯示 Claude（10）：數字是「10」、橫條是綠色、左上是 Claude 小圖
+  const rgba = pixels(size, [10, 40, 97], { mode: "focus", focusVendor: "claude" });
+  const auto = pixels(size, [10, 40, 97], { mode: "focus" });
+  assert.notDeepEqual(rgba, auto, "指定 Claude 與自動（Antigravity）畫出來不一樣");
+  const bar = pixel(rgba, size, 1, 13);
+  assert.ok(bar[1] > bar[0] && bar[3] === 255, `10% 應是綠色 ${bar}`);
+  assert.deepEqual(pixels(size, [10, 40, 97], { mode: "focus", focusVendor: "auto" }), auto, "auto 與沒設定相同");
+  // 指定的那一家沒有數據：畫那一家的淡小圖與「--」，不會偷偷換成別家
+  const none = pixels(size, [null, 40, 97], { mode: "focus", focusVendor: "claude" });
+  assert.ok(pixel(none, size, 11, 4)[3] > 0, "應畫出 -- 的橫線");
+  assert.ok(pixel(none, size, 8, 12)[3] > 100 && pixel(none, size, 8, 12)[3] < 200, "橫條是空的");
+  assert.ok(pixel(none, size, 3, 3)[3] > 0 && pixel(none, size, 3, 3)[3] < 140, "Claude 小圖是淡的");
+});
+
+test("雙排：自動挑最吃緊的兩家、也可以指定哪兩家", () => {
+  const { dualPick } = require("./trayicon");
+  assert.deepEqual(dualPick([10, 40, 97], []), [1, 2], "自動＝最吃緊的兩家（Codex、Antigravity）");
+  assert.deepEqual(dualPick([90, 40, 97], undefined), [0, 2]);
+  assert.deepEqual(dualPick([null, 40, null], []), [0, 1], "沒數據的排後面：有數據的 Codex 先入選，再補 Claude");
+  assert.deepEqual(dualPick([null, null, 30], []), [0, 2], "有數據的 Antigravity 入選，再補 Claude");
+  assert.deepEqual(dualPick([10, 40, 97], ["antigravity", "claude"]), [0, 2], "指定兩家：依 Claude、Codex、Antigravity 的順序");
+  assert.deepEqual(dualPick([10, 40, 97], ["claude"]), [1, 2], "只指定一家不算數，退回自動");
+  assert.deepEqual(dualPick([10, 40, 97], ["claude", "claude"]), [1, 2], "重複的不算兩家");
+  assert.deepEqual(dualPick([10, 40, 97], ["nope", "claude"]), [1, 2], "不認得的名字會被忽略");
+});
+
+test("雙排畫面：兩排各有小圖，數字顏色＝狀況；沒有第三排", () => {
+  const size = 16;
+  const rgba = pixels(size, [10, 40, 97], { mode: "dual", dualVendors: ["claude", "antigravity"] });
+  const solid = (x0, y0, x1, y1) => { let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (pixel(rgba, size, x, y)[3] > 60) n++; return n; };
+  assert.ok(solid(0, 0, 7, 7) > 20, "第一排左邊應有 Claude 小圖");
+  assert.ok(solid(0, 9, 7, 16) > 10, "第二排左邊應有 Antigravity 小圖");
+  // 第一排「10」＝綠色數字：1 的下橫（x=9..11、y=5）；第二排「97」＝紅色：9 的上橫（x=9..11、y=10）
+  const g = pixel(rgba, size, 9, 5), r = pixel(rgba, size, 9, 10);
+  assert.ok(g[3] === 255 && g[1] > g[0], `10 應是綠色數字 ${g}`);
+  assert.ok(r[3] === 255 && r[0] > 200 && r[1] < 100, `97 應是紅色數字 ${r}`);
+  // 兩排中間（y=7～8）是空的，不會黏在一起
+  assert.equal(pixel(rgba, size, 3, 7)[3] === 0 || pixel(rgba, size, 3, 8)[3] === 0, true, "兩排之間留有空隙");
+  // 沒有數據：淡小圖＋「--」，不是空白
+  const none = pixels(size, [null, null, null], { mode: "dual" });
+  assert.ok(none.some((v, i) => i % 4 === 3 && v > 0), "沒有數據也要畫出東西");
+  // 設定放在別的欄位不影響（例如長條模式的小圖設定）
+  assert.deepEqual(pixels(size, [10, 40, 97], { mode: "dual", logoPosition: "top" }), pixels(size, [10, 40, 97], { mode: "dual" }));
+});
+
 test("數字在淺色工作列改用深色，才看得到", () => {
   const dark = pixel(pixels(16, [45, 10, null], { mode: "focus" }), 16, 9, 2);
   const light = pixel(pixels(16, [45, 10, null], { mode: "focus", lightTaskbar: true }), 16, 9, 2);
