@@ -12,7 +12,29 @@ const el = (id) => document.getElementById(id);
 // Antigravity 回傳的額度群組名稱是英文：能翻的翻成中文（Claude and GPT models → Claude 與 GPT 模型）。
 const zhPool = (label) => String(label ?? "").replace(/\bmodels?\b/gi, "模型").replace(/\s+and\s+/gi, " 與 ").replace(/\s+/g, " ").trim();
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const prefs = { layout: "tiles", miniVendor: "all", miniBars: "both", miniPaused: false, theme: 5, mode: "已用", every: 5, clock: "24", primary: {}, open: {}, ...store.get("prefs", {}) };
+// ---------- 版面名稱與偏好 ----------
+// 設定分兩組：4×2／4×3 小工具（layout：三格並排／上一下二）、4×1 小工具（miniVendor、miniBars、rotateSec）。
+// view 決定頁面上預覽哪一組："std"＝4×2／4×3、"mini"＝4×1 一排。
+const LAYOUT_NAMES = { tiles: "三格並排", classic: "上一下二（舊）" };
+const MINI_VENDOR_NAMES = { all: "三家並排", lines: "三行文字（舊版樣式）", rotate: "輪播", claude: "Claude", codex: "Codex", antigravity: "Antigravity" };
+const MINI_BAR_NAMES = { both: "5h＋週", five: "只 5h", week: "只週" };
+const ROTATE_SECS = [2.5, 3, 5, 10]; // 輪播間隔（秒），不是分鐘
+const DEFAULT_ROTATE_SEC = 2.5;
+const NUMERIC_PREFS = ["every", "rotateSec"];
+// 動到哪一組的選項，頁面就跟著預覽那一組。
+const PREF_VIEW = { layout: "std", miniVendor: "mini", miniBars: "mini", rotateSec: "mini" };
+const savedPrefs = store.get("prefs", {});
+const prefs = { layout: "tiles", view: "std", miniVendor: "all", miniBars: "both", rotateSec: DEFAULT_ROTATE_SEC, miniPaused: false, theme: 5, mode: "已用", every: 5, clock: "24", primary: {}, open: {}, ...(savedPrefs && typeof savedPrefs === "object" ? savedPrefs : {}) };
+// 舊資料相容：舊版把「一排」存成 layout="mini"，現在視為標準版面 tiles ＋ 預覽 4×1 一排；缺的或不認得的值一律回預設。
+if (prefs.layout === "mini") prefs.view = "mini";
+const known = (names, key) => Object.prototype.hasOwnProperty.call(names, key);
+if (!known(LAYOUT_NAMES, prefs.layout)) prefs.layout = "tiles";
+if (prefs.view !== "mini") prefs.view = "std";
+if (!known(MINI_VENDOR_NAMES, prefs.miniVendor)) prefs.miniVendor = "all";
+if (!known(MINI_BAR_NAMES, prefs.miniBars)) prefs.miniBars = "both";
+prefs.rotateSec = ROTATE_SECS.includes(Number(prefs.rotateSec)) ? Number(prefs.rotateSec) : DEFAULT_ROTATE_SEC;
+if (!prefs.primary || typeof prefs.primary !== "object") prefs.primary = {};
+if (!prefs.open || typeof prefs.open !== "object") prefs.open = {};
 const savePrefs = () => store.set("prefs", prefs);
 const desktop = window.aiqDesktop || null;
 let trayCfg = null; // 桌面版的系統匣圖示設定（只有桌面版面板才有）
@@ -91,10 +113,7 @@ function card(vendor, wide) {
   return `<div class="card">${head(main, wide ? chip : "")}${bars(main, main, wide)}${main.error ? `<div class="err">${esc(main.error)}</div>` : ""}${loginBtn}${foot}${subs}</div>`;
 }
 
-// ---------- 版面：三格並排（tiles）／迷你（mini） ----------
-const LAYOUT_NAMES = { tiles: "三格並排", classic: "上一下二（舊）", mini: "迷你" };
-const MINI_VENDOR_NAMES = { all: "三家並排", claude: "Claude", codex: "Codex", antigravity: "Antigravity", rotate: "輪播" };
-const MINI_BAR_NAMES = { both: "5h＋週", five: "只 5h", week: "只週" };
+// ---------- 版面：4×2／4×3（三格並排 tiles、上一下二 classic）與 4×1 一排（mini） ----------
 const longLabel = (pool) => (pool.longKind === "month" ? "月" : "週");
 // 單一視窗的數字：沒數字或「待更新」＝u 為 null，顯示 –；剩餘模式只改顯示，u 仍是已用。
 function stat(c, row) {
@@ -171,9 +190,21 @@ function miniWide(vendor) {
   return `<div class="tile mini-wide">${tileHead(meta, main)}${bs}${main.error ? `<div class="err">${esc(main.error)}</div>` : ""}</div>`;
 }
 
-// 輪播狀態與計時器：每次重畫都先清掉舊的，不疊加。
+// 迷你：三行文字（舊版樣式），每家一行：圖示、5h xx%、週 xx%（一律兩個都顯示，不受「長條」選項影響）。
+function miniLines() {
+  const rows = rotVendors.map((vendor) => {
+    const meta = VENDORS[vendor], main = rowsFor(vendor)[0], icon = getVendorIconSVG(meta.icon, 19);
+    if (!main) return `<div class="ln" title="${esc(meta.label)}">${icon}<span class="lmsg"><button class="link" data-add="${vendor}">${loginRow(vendor).btn}</button></span></div>`;
+    const cell = (label, s) => `<span class="lc"><em>${label}</em><b style="color:${s.u === null ? "var(--w-muted)" : color(s.u)}">${s.text}</b></span>`;
+    return `<div class="ln" title="${esc(meta.label)}">${icon}${cell("5h", stat(main.short, main))}${cell(longLabel(main), stat(main.long, main))}</div>`;
+  });
+  return `<div class="tile mini-lines">${rows.join("")}</div>`;
+}
+
+// 輪播狀態與計時器：每次重畫都先清掉舊的，不疊加；間隔 = prefs.rotateSec 秒（預設 2.5）。
 let rotIdx = 0, rotTimer = 0, rotHover = false;
 const rotVendors = Object.keys(VENDORS);
+const rotateMs = () => Math.round((ROTATE_SECS.includes(prefs.rotateSec) ? prefs.rotateSec : DEFAULT_ROTATE_SEC) * 1000);
 function rotStep(delta) {
   rotIdx = (rotIdx + delta + rotVendors.length) % rotVendors.length;
   renderCards();
@@ -182,17 +213,18 @@ function renderCards() {
   clearInterval(rotTimer);
   rotTimer = 0;
   const box = el("cards");
-  if (prefs.layout === "classic") { box.innerHTML = `${card("claude", true)}<div class="cols">${card("codex")}${card("antigravity")}</div>`; return; }
-  if (prefs.layout === "mini") {
+  if (prefs.view === "mini") {
     const mv = prefs.miniVendor;
     if (mv === "all") box.innerHTML = `<div class="row3 mini-row">${rotVendors.map(miniTile).join("")}</div>`;
+    else if (mv === "lines") box.innerHTML = miniLines();
     else if (mv === "rotate") {
       const cur = rotVendors[rotIdx % rotVendors.length];
       box.innerHTML = `${miniWide(cur)}<div class="rotbar"><button data-rot="-1" title="上一家">‹</button><span class="dots">${rotVendors.map((v, i) => `<i class="${i === rotIdx ? "on" : ""}"></i>`).join("")}</span><button data-rot="1" title="下一家">›</button><button data-pause title="暫停或繼續自動切換">${prefs.miniPaused ? "繼續" : "暫停"}</button></div>`;
-      if (!prefs.miniPaused) rotTimer = setInterval(() => { if (!rotHover && !document.hidden) rotStep(1); }, 6000);
+      if (!prefs.miniPaused) rotTimer = setInterval(() => { if (!rotHover && !document.hidden) rotStep(1); }, rotateMs());
     } else box.innerHTML = miniWide(mv in VENDORS ? mv : "claude");
     return;
   }
+  if (prefs.layout === "classic") { box.innerHTML = `${card("claude", true)}<div class="cols">${card("codex")}${card("antigravity")}</div>`; return; }
   box.innerHTML = `<div class="row3">${rotVendors.map(tile).join("")}</div>${othersBlock()}`;
 }
 
@@ -220,8 +252,15 @@ function renderPanels() {
   }
   if (panel === "settingsPanel") {
     const seg = (key, options, text = (o) => o) => `<div class="seg">${options.map((o) => `<button class="${prefs[key] === o ? "on" : ""}" data-pref="${key}" data-value="${o}">${text(o)}</button>`).join("")}</div>`;
-    const miniRows = prefs.layout === "mini" ? `<div class="row">迷你顯示${seg("miniVendor", Object.keys(MINI_VENDOR_NAMES), (o) => MINI_VENDOR_NAMES[o])}</div><div class="row">迷你長條${seg("miniBars", Object.keys(MINI_BAR_NAMES), (o) => MINI_BAR_NAMES[o])}</div>` : "";
-    el("settingsPanel").innerHTML = `<h2>設定</h2><div class="row">版面${seg("layout", Object.keys(LAYOUT_NAMES), (o) => LAYOUT_NAMES[o])}</div>${miniRows}<div class="row">百分比顯示${seg("mode", ["已用", "剩餘"])}</div><div class="row">自動更新${seg("every", [5, 15, 30, 60], (m) => m + " 分")}</div><div class="row">時間格式${seg("clock", ["24", "12"], (o) => o + " 小時")}</div>` +
+    // 兩組設定各有標題；右邊的按鈕決定頁面上方預覽哪一組（動到那一組的選項也會自動預覽它）。
+    const group = (view, title, rows) => { const on = prefs.view === view; return `<div class="sgroup"><div class="ghead"><h3>${title}</h3><button class="${on ? "on" : ""}" data-view="${view}">${on ? "預覽中" : "預覽這組"}</button></div>${rows}</div>`; };
+    const stdGroup = group("std", "4×2／4×3 小工具", `<div class="row">版面${seg("layout", Object.keys(LAYOUT_NAMES), (o) => LAYOUT_NAMES[o])}</div>`);
+    const miniGroup = group("mini", "4×1 小工具",
+      `<div class="row">顯示內容${seg("miniVendor", Object.keys(MINI_VENDOR_NAMES), (o) => MINI_VENDOR_NAMES[o])}</div>` +
+      // 三行文字一律同時顯示 5h 與週，所以不需要「長條」；輪播才需要「輪播間隔」。
+      (prefs.miniVendor !== "lines" ? `<div class="row">長條${seg("miniBars", Object.keys(MINI_BAR_NAMES), (o) => MINI_BAR_NAMES[o])}</div>` : "") +
+      (prefs.miniVendor === "rotate" ? `<div class="row">輪播間隔${seg("rotateSec", ROTATE_SECS, (s) => s + " 秒")}</div>` : ""));
+    el("settingsPanel").innerHTML = `<h2>設定</h2>${stdGroup}${miniGroup}<div class="sgeneral"><div class="row">百分比顯示${seg("mode", ["已用", "剩餘"])}</div><div class="row">自動更新${seg("every", [5, 15, 30, 60], (m) => m + " 分")}</div><div class="row">時間格式${seg("clock", ["24", "12"], (o) => o + " 小時")}</div></div>` +
       (trayCfg ? trayRows() : "") + (backend.kind === "web" ? `<div class="row">帳號備份<div class="seg"><button id="export">匯出</button><button id="import">匯入</button></div></div>` : "");
   }
 }
@@ -383,7 +422,12 @@ document.addEventListener("click", async (event) => {
   }
   if (d.rot) return rotStep(Number(d.rot));
   if ("pause" in d) { prefs.miniPaused = !prefs.miniPaused; savePrefs(); return renderCards(); }
-  if (d.pref) { prefs[d.pref] = d.pref === "every" ? Number(d.value) : d.value; schedule(); }
+  if (d.pref) {
+    prefs[d.pref] = NUMERIC_PREFS.includes(d.pref) ? Number(d.value) : d.value;
+    if (PREF_VIEW[d.pref]) prefs.view = PREF_VIEW[d.pref];
+    schedule(); // 自動更新間隔；輪播間隔會在下面 render() → renderCards() 重設計時器，目前顯示的那一家不變
+  }
+  else if (d.view) prefs.view = d.view === "mini" ? "mini" : "std";
   else if (d.theme) { prefs.theme = Number(d.theme); panel = null; applyTheme(prefs.theme); }
   else if (d.open) prefs.open[d.open] = !prefs.open[d.open];
   else if (d.primary) { const [vendor, id] = d.primary.split(":"); prefs.primary[vendor] = id; }
@@ -406,7 +450,7 @@ document.addEventListener("click", async (event) => {
     if (startX === null) return;
     const dx = e.clientX - startX;
     startX = null;
-    if (prefs.layout === "mini" && prefs.miniVendor === "rotate" && Math.abs(dx) > 40) rotStep(dx < 0 ? 1 : -1);
+    if (prefs.view === "mini" && prefs.miniVendor === "rotate" && Math.abs(dx) > 40) rotStep(dx < 0 ? 1 : -1);
   });
   box.addEventListener("pointercancel", () => { startX = null; });
 })();

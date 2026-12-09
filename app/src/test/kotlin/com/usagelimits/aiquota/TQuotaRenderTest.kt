@@ -277,10 +277,21 @@ class TQuotaRenderTest {
     }
 
     @Test fun `one row can be as short as one launcher cell`() {
-        listOf(40, 56, 70, 84, 100, 139).forEach { height ->
+        // Every size is tried and every failure is reported together, so one run shows them all.
+        val failures = mutableListOf<String>()
+        listOf(40, 48, 56, 64, 70, 72, 84, 100, 139).forEach { height ->
             MiniScope.entries.forEach { scope ->
-                render("one-row-$height-${scope.id}", 340, height, frame(WidgetTheme.OBSIDIAN, layout = LayoutMode.TILES, miniScope = scope))
+                MiniBars.entries.forEach { bars ->
+                    try {
+                        render("one-row-$height-${scope.id}-${bars.id}", 340, height, frame(WidgetTheme.OBSIDIAN, layout = LayoutMode.TILES, miniScope = scope, miniBars = bars))
+                    } catch (e: AssertionError) {
+                        failures += "$height/${scope.id}/${bars.id}: ${e.message}"
+                    }
+                }
             }
         }
+        assertTrue("one-row widgets cut text:
+${failures.joinToString("
+")}", failures.isEmpty())
     }
 }

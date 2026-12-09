@@ -511,17 +511,19 @@ internal fun Bar(
     roomy: Boolean = false,
     /** Nothing to measure: the bar is drawn with only its faint track, and no figure or reset time. */
     empty: Boolean = false,
+    /** A one-cell-high widget: a smaller label and row so two bars still fit. */
+    compact: Boolean = false,
 ) {
     val context = LocalContext.current
     val theme = frame.prefs.theme
     Row(
-        GlanceModifier.fillMaxWidth().height(sized((if (roomy) 19 else 15) + frame.prefs.labelRowExtra)),
+        GlanceModifier.fillMaxWidth().height(sized(if (compact) 16 else (if (roomy) 19 else 15) + frame.prefs.labelRowExtra)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             context.getString(kindLabel(cell.kind)), maxLines = 1,
-            modifier = GlanceModifier.width(sized(frame.prefs.labelWidthDp)),
-            style = text(if (empty) theme.muted else theme.ink, frame.prefs.labelSp, FontWeight.Bold),
+            modifier = GlanceModifier.width(sized(if (compact) 20 else frame.prefs.labelWidthDp)),
+            style = text(if (empty) theme.muted else theme.ink, if (compact) 10 else frame.prefs.labelSp, FontWeight.Bold),
         )
         if (empty) {
             EmptyTrack(theme, GlanceModifier.defaultWeight().height(if (roomy) 8.dp else 6.dp))

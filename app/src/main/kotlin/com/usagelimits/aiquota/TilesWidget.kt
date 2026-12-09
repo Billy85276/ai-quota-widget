@@ -270,7 +270,7 @@ internal fun MiniStrip(frame: TQuotaFrame, root: GlanceModifier, width: Float, f
     Row(root.padding(horizontal = 8.dp, vertical = padV), verticalAlignment = Alignment.CenterVertically) {
         Row(
             GlanceModifier.defaultWeight().fillMaxHeight().background(ImageProvider(theme.card))
-                .padding(horizontal = 8.dp, vertical = if (tiny) 2.dp else 4.dp)
+                .padding(horizontal = 8.dp, vertical = if (tiny) 1.dp else 4.dp)
                 .clickable(open),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -289,11 +289,11 @@ internal fun MiniStrip(frame: TQuotaFrame, root: GlanceModifier, width: Float, f
                         Text(context.getString(R.string.aiq_sign_in), maxLines = 1, style = text(theme.muted, 11))
                     noData != null -> {
                         miniCells(account, prefs.miniBars).forEach {
-                            Bar(frame, it, wide = false, showReset = false, stale = true, empty = true)
+                            Bar(frame, it, wide = false, showReset = false, stale = true, empty = true, compact = tiny)
                         }
                     }
                     else -> miniCells(account, prefs.miniBars).forEach {
-                        Bar(frame, it, wide = true, showReset = wideReset, stale = account.stale)
+                        Bar(frame, it, wide = true, showReset = wideReset, stale = account.stale, compact = tiny)
                     }
                 }
             }
