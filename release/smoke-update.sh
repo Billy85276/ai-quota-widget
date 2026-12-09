@@ -49,7 +49,8 @@ shot 1-update-offer
 tap "立即更新"
 sleep 20
 shot 2-system-installer
-tap "更新" "Update" "安裝" "Install"
+# On Android 12+ a later update of an app that installed itself needs no confirmation: then the version has already changed.
+if [ "$(version)" != "$LATEST" ]; then tap "更新" "Update" "安裝" "Install"; else echo "silent update: no confirmation screen"; fi
 for _ in $(seq 1 30); do
   [ "$(version)" = "$LATEST" ] && break
   sleep 3
