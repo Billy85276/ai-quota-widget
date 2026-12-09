@@ -68,10 +68,26 @@ adb shell am start -W -n "$PKG/com.usagelimits.MainActivity"
 sleep 15
 shot 3-after-update
 tap "設定"
-# The settings page grew a layout card: scroll to it for a picture, then on to the update card.
-adb shell input swipe 540 1700 540 500 400; sleep 2
-shot 3b-settings-layout
-shot 3c-settings-more
+# The settings page has two tall layout cards (real widget previews): scroll down a screen at a time,
+# take a picture of each, switch the one-row widget to "rotation" when its choice shows up (two pictures a few
+# seconds apart show the preview turning by itself), and stop when the update card is on screen.
+sleep 3
+shot 3a-settings-top
+rotated=0
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  adb shell input swipe 540 1800 540 600 400; sleep 2
+  shot "3b-settings-$i"
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+  adb pull /sdcard/ui.xml "$OUT/ui.xml" > /dev/null 2>&1 || true
+  if [ "$rotated" = 0 ] && grep -q 'text="輪播"' "$OUT/ui.xml"; then
+    tap "輪播" || true
+    sleep 1; shot 3d-rotate-a
+    sleep 3; shot 3d-rotate-b
+    rotated=1
+    continue
+  fi
+  if grep -q 'text="檢查更新"' "$OUT/ui.xml"; then break; fi
+done
 tap "檢查更新"
 sleep 8
 shot 4-up-to-date
