@@ -44,7 +44,7 @@ button.on, button.primary { background: #2563eb; border-color: #2563eb; color: #
 
 .drawer { background: var(--w-card-bg); border: 1px solid var(--w-card-border); border-radius: 16px; padding: 11px; display: flex; flex-direction: column; gap: 9px; }
 .drawer h2 { font-size: 11.5px; color: var(--w-muted); }
-.themes { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(5, auto); gap: 5px; }
+.themes { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(7, auto); gap: 5px; }
 .theme { display: flex; align-items: center; gap: 8px; border-radius: 10px; padding: 5px 8px; text-align: left; background: transparent; border-color: transparent; }
 .theme:hover { background: var(--w-pill-bg); }
 .theme.on { background: var(--w-pill-bg); border-color: #2563eb; color: var(--w-ink); }
@@ -188,3 +188,18 @@ html:not(.desktop) .desktop-only { display: none; }
 .lc { display: flex; align-items: baseline; gap: 6px; font-size: 13px; line-height: 1.3; white-space: nowrap; min-width: 0; }
 .lc em { font-style: normal; color: var(--w-muted); font-weight: 700; font-size: 11.5px; min-width: 18px; }
 .lc b { font-weight: 900; font-variant-numeric: tabular-nums; }
+
+/* ---------- Apple 玻璃主題（液態晶透／經典冰霜／暗夜曜石／極光折射） ---------- */
+.glass #shell { background: var(--w-bg), var(--w-base); }
+.glass .tile, .glass .card, .glass .others, .glass .drawer, .glass .pill { backdrop-filter: blur(22px) saturate(190%); -webkit-backdrop-filter: blur(22px) saturate(190%); }
+.glass #shell { box-shadow: inset 0 1px 1.2px var(--w-spec), inset 1px 0 1px var(--w-spec), var(--w-shadow); }
+.glass .tile, .glass .card, .glass .others { box-shadow: inset 0 1px 1px var(--w-spec), 0 4px 12px -2px rgba(0,0,0,.18); }
+/* 進度條加粗，百分比放進條中間的玻璃膠囊 */
+.glass .bar { grid-template-columns: 18px 1fr; }
+.glass .bar.wide { grid-template-columns: 18px 1fr minmax(74px, auto); }
+.glass .bar .track { grid-column: 2; grid-row: 1; height: 17px; position: relative; box-shadow: inset 0 1.5px 3px rgba(0,0,0,.16), inset 0 -.5px .8px rgba(255,255,255,.35); }
+.glass .fill { position: relative; }
+.glass .fill::after { content: ""; position: absolute; left: 2px; right: 2px; top: 1px; height: 45%; border-radius: 999px; background: linear-gradient(180deg, rgba(255,255,255,.48), rgba(255,255,255,.04)); }
+.glass .bar .pct { grid-column: 2; grid-row: 1; justify-self: center; z-index: 1; min-width: 36px; padding: 0 7px; line-height: 14px; font-size: 10.5px; font-weight: 900; text-align: center; border-radius: 999px; background: var(--w-cap-bg); color: var(--w-cap-ink); border: .75px solid var(--w-cap-border); box-shadow: inset 0 .75px .75px rgba(255,255,255,.7), 0 1px 4px rgba(0,0,0,.16); backdrop-filter: blur(8px) saturate(160%); -webkit-backdrop-filter: blur(8px) saturate(160%); }
+.glass .bar.none .pct { display: none; }
+.glass .bar .rs { grid-column: 3; }

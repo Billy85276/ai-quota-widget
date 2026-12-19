@@ -231,7 +231,8 @@ function renderCards() {
 function applyTheme(index) {
   const theme = THEMES[index] || THEMES[5];
   for (const [k, v] of Object.entries(theme.vars)) root.style.setProperty(k, v);
-  root.style.setProperty("--w-base", theme.group === "light" ? "#f4f7fb" : "#0f1420");
+  root.style.setProperty("--w-base", theme.base || (theme.group === "light" ? "#f4f7fb" : "#0f1420"));
+  root.classList.toggle("glass", !!theme.glass);
   root.style.colorScheme = theme.group === "light" ? "light" : "dark";
 }
 

@@ -53,6 +53,10 @@
     <string name="aiq_theme_obsidian">曜石熔岩</string>
     <string name="aiq_theme_emerald">翡翠夜森</string>
     <string name="aiq_theme_slate">星夜鈦灰</string>
+    <string name="aiq_theme_glass_clear">液態晶透</string>
+    <string name="aiq_theme_glass_frost">經典冰霜</string>
+    <string name="aiq_theme_glass_obsidian">暗夜曜石</string>
+    <string name="aiq_theme_glass_prism">極光折射</string>
     <string name="aiq_label_size">「5 小時／週」標題大小</string>
     <string name="aiq_label_small">小</string>
     <string name="aiq_label_medium">中</string>

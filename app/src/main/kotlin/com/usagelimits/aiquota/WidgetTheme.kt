@@ -5,7 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
 import com.usagelimits.R
 
-/** The ten gradient looks of the T-shaped widget: five light, five dark. */
+/** The gradient looks of the widget: five light, five dark, and four translucent Apple-style glass ones. */
 enum class WidgetTheme(
     val id: String,
     @StringRes val nameRes: Int,
@@ -17,6 +17,8 @@ enum class WidgetTheme(
     val track: Color,
     /** The panel's gradient, for the picker in the app. */
     val swatch: List<Color>,
+    /** Apple-style glass: translucent panels, and the figure sits in a capsule inside the bar. */
+    val glass: Boolean = false,
 ) {
     ARCTIC(
         "arctic", R.string.aiq_theme_arctic, R.drawable.aiq_panel_arctic, R.drawable.aiq_card_arctic,
@@ -67,6 +69,26 @@ enum class WidgetTheme(
         "slate", R.string.aiq_theme_slate, R.drawable.aiq_panel_slate, R.drawable.aiq_card_slate,
         light = false, ink = Color(0xFFF8FAFC), muted = Color(0xFFA3B3C9), track = Color(0x24FFFFFF),
         swatch = listOf(Color(0xFF111827), Color(0xFF334155)),
+    ),
+    GLASS_CLEAR(
+        "glass_clear", R.string.aiq_theme_glass_clear, R.drawable.aiq_panel_glass_clear, R.drawable.aiq_card_glass_clear,
+        light = true, ink = Color(0xFF0F172A), muted = Color(0xFF334155), track = Color(0x1F0F172A),
+        swatch = listOf(Color(0xFFE2ECF8), Color(0xFFB9D3EE)), glass = true,
+    ),
+    GLASS_FROST(
+        "glass_frost", R.string.aiq_theme_glass_frost, R.drawable.aiq_panel_glass_frost, R.drawable.aiq_card_glass_frost,
+        light = true, ink = Color(0xFF0F172A), muted = Color(0xFF334155), track = Color(0x240F172A),
+        swatch = listOf(Color(0xFFF4F7FB), Color(0xFFD5DEEA)), glass = true,
+    ),
+    GLASS_OBSIDIAN(
+        "glass_obsidian", R.string.aiq_theme_glass_obsidian, R.drawable.aiq_panel_glass_obsidian, R.drawable.aiq_card_glass_obsidian,
+        light = false, ink = Color(0xFFF8FAFC), muted = Color(0xFFCBD5E1), track = Color(0x24FFFFFF),
+        swatch = listOf(Color(0xFF141A26), Color(0xFF0A0E16)), glass = true,
+    ),
+    GLASS_PRISM(
+        "glass_prism", R.string.aiq_theme_glass_prism, R.drawable.aiq_panel_glass_prism, R.drawable.aiq_card_glass_prism,
+        light = true, ink = Color(0xFF0F172A), muted = Color(0xFF334155), track = Color(0x1F0F172A),
+        swatch = listOf(Color(0xFF9CC8F2), Color(0xFFD7B3F4), Color(0xFFF6C79A)), glass = true,
     ),
     ;
 

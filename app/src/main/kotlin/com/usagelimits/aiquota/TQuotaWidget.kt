@@ -26,6 +26,7 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
@@ -538,17 +539,35 @@ internal fun Bar(
             )
         } else {
             val shown = shownPercent(cell, frame.mode)
-            LinearProgressIndicator(
-                progress = if (shown == null) 0f else shown / 100f,
-                modifier = GlanceModifier.defaultWeight().height(if (roomy) 8.dp else 6.dp),
-                color = ColorProvider(if (stale) theme.muted else usageColor(theme, cell.usedPercent ?: 0.0)),
-                backgroundColor = ColorProvider(theme.track),
-            )
-            Text(
-                if (shown == null) "–" else "$shown%", maxLines = 1,
-                modifier = GlanceModifier.width(sized(34)),
-                style = text(theme.ink, 10, FontWeight.Bold, TextAlign.End),
-            )
+            val barColor = ColorProvider(if (stale) theme.muted else usageColor(theme, cell.usedPercent ?: 0.0))
+            if (theme.glass && !compact) {
+                // Apple-style glass: a thick bar with the figure in a capsule in its middle.
+                Box(GlanceModifier.defaultWeight().height(sized(if (roomy) 17 else 13)), contentAlignment = Alignment.Center) {
+                    LinearProgressIndicator(
+                        progress = if (shown == null) 0f else shown / 100f,
+                        modifier = GlanceModifier.fillMaxSize(), color = barColor, backgroundColor = ColorProvider(theme.track),
+                    )
+                    Text(
+                        if (shown == null) "–" else "$shown%", maxLines = 1,
+                        modifier = GlanceModifier
+                            .background(ColorProvider(if (theme.light) Color(0xDBFFFFFF) else Color(0xD10F172A)))
+                            .cornerRadius(8.dp).padding(horizontal = 6.dp),
+                        style = text(theme.ink, 9, FontWeight.Bold, TextAlign.Center),
+                    )
+                }
+            } else {
+                LinearProgressIndicator(
+                    progress = if (shown == null) 0f else shown / 100f,
+                    modifier = GlanceModifier.defaultWeight().height(if (roomy) 8.dp else 6.dp),
+                    color = barColor,
+                    backgroundColor = ColorProvider(theme.track),
+                )
+                Text(
+                    if (shown == null) "–" else "$shown%", maxLines = 1,
+                    modifier = GlanceModifier.width(sized(34)),
+                    style = text(theme.ink, 10, FontWeight.Bold, TextAlign.End),
+                )
+            }
         }
         if (wide && showReset) {
             val reset = when {

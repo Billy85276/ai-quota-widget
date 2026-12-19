@@ -166,6 +166,14 @@ class TQuotaRenderTest {
         }
     }
 
+    @Test fun `glass themes keep the figure inside its capsule at every height`() {
+        WidgetTheme.entries.filter { it.glass }.forEach { theme ->
+            listOf(112, 140, 180, 270, 380).forEach { height ->
+                render("glass-${theme.id}-$height", 360, height, frame(theme))
+            }
+        }
+    }
+
     @Test fun `larger system fonts step down instead of cutting`() {
         RuntimeEnvironment.setFontScale(1.3f)
         listOf(112, 180, 215, 217, 250, 292, 300, 341, 380).forEach { height ->

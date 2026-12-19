@@ -101,12 +101,14 @@ internal fun drawMiniFace(context: Context, theme: WidgetTheme, face: MiniFace, 
     // Everything shrinks together when the height is short or a large system font would not fit.
     // A very short widget drops the name line so the figures keep a readable size.
     val available = h - 2f * 3f * density
-    val withName = (16f + 15f * rowCount) * textScale
+    // Glass bars are taller: the figure sits inside the bar in a capsule.
+    val rowUnit = if (theme.glass) 17f else 15f
+    val withName = (16f + rowUnit * rowCount) * textScale
     var showName = true
     var k = (available / withName).coerceAtMost(1f)
     if (rowCount > 0 && k < 0.8f) {
         showName = false
-        k = (available / (15f * rowCount * textScale)).coerceAtMost(1f)
+        k = (available / (rowUnit * rowCount * textScale)).coerceAtMost(1f)
     }
     k = k.coerceAtLeast(0.5f)
 
@@ -134,7 +136,7 @@ internal fun drawMiniFace(context: Context, theme: WidgetTheme, face: MiniFace, 
     val warn = (if (theme.light) 0xFFB45309 else 0xFFEAB308).toInt()
 
     val nameRow = if (showName) 16f * textScale * k else 0f
-    val barRow = 15f * textScale * k
+    val barRow = rowUnit * textScale * k
     val total = nameRow + barRow * rowCount
     var top = (h - total) / 2f
 
@@ -173,8 +175,9 @@ internal fun drawMiniFace(context: Context, theme: WidgetTheme, face: MiniFace, 
         val labelPaint = paint(10f, if (face.note != null) muted else ink, true)
         canvas.drawText(row.label, left, baseline(labelPaint, mid), labelPaint)
         val barLeft = left + labelWidth
-        val barRight = right - pctWidth - resetWidth
-        val barH = 6f * density * k.coerceAtLeast(0.8f)
+        val glass = theme.glass && face.note == null
+        val barRight = right - (if (glass) 0f else pctWidth) - resetWidth
+        val barH = if (glass) barRow - 3f * density else 6f * density * k.coerceAtLeast(0.8f)
         val track = RectF(barLeft, mid - barH / 2f, barRight.coerceAtLeast(barLeft + 1f), mid + barH / 2f)
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.track.toArgb() }
         canvas.drawRoundRect(track, barH / 2f, barH / 2f, trackPaint)
@@ -183,10 +186,31 @@ internal fun drawMiniFace(context: Context, theme: WidgetTheme, face: MiniFace, 
                 val fill = RectF(track.left, track.top, track.left + track.width() * row.fraction.coerceIn(0f, 1f), track.bottom)
                 val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = row.color }
                 canvas.drawRoundRect(fill, barH / 2f, barH / 2f, fillPaint)
+                if (glass) {
+                    // The glossy highlight along the top half of the liquid.
+                    val gloss = RectF(fill.left + barH * 0.3f, fill.top + barH * 0.12f, fill.right - barH * 0.3f, fill.top + barH * 0.48f)
+                    if (gloss.width() > 1f) canvas.drawRoundRect(gloss, barH / 4f, barH / 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF })
+                }
             }
-            val pctPaint = paint(10f, ink, true)
             val pct = row.value
-            canvas.drawText(pct, right - resetWidth - pctPaint.measureText(pct), baseline(pctPaint, mid), pctPaint)
+            if (glass) {
+                // Apple-style capsule in the middle of the bar, holding the figure.
+                val pctPaint = paint(9f, if (theme.light) 0xFF0F172A.toInt() else 0xFFF8FAFC.toInt(), true)
+                val capW = pctPaint.measureText(pct) + 12f * density * k
+                val capH = barH - 2f * density
+                val cx = (track.left + track.right) / 2f
+                if (track.width() > capW + 4f * density) {
+                    val cap = RectF(cx - capW / 2f, mid - capH / 2f, cx + capW / 2f, mid + capH / 2f)
+                    canvas.drawRoundRect(cap, capH / 2f, capH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (theme.light) 0xDBFFFFFF.toInt() else 0xD10F172A.toInt() })
+                    canvas.drawRoundRect(cap, capH / 2f, capH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        style = Paint.Style.STROKE; strokeWidth = 0.75f * density; color = if (theme.light) 0xF2FFFFFF.toInt() else 0x52FFFFFF
+                    })
+                    canvas.drawText(pct, cx - pctPaint.measureText(pct) / 2f, baseline(pctPaint, mid), pctPaint)
+                }
+            } else {
+                val pctPaint = paint(10f, ink, true)
+                canvas.drawText(pct, right - resetWidth - pctPaint.measureText(pct), baseline(pctPaint, mid), pctPaint)
+            }
             if (resetWidth > 0f && row.reset.isNotEmpty()) {
                 val resetPaint = paint(9f, muted, false)
                 val text = ellipsize(resetPaint, row.reset, resetWidth)
