@@ -273,7 +273,8 @@ internal fun MiniStrip(frame: TQuotaFrame, root: GlanceModifier, width: Float, f
     }
     Row(root.padding(horizontal = 8.dp, vertical = padV), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            GlanceModifier.defaultWeight().fillMaxHeight().background(ImageProvider(theme.card))
+            GlanceModifier.defaultWeight().fillMaxHeight()
+                .let { if (theme.glass) it else it.background(ImageProvider(theme.card)) }
                 .padding(horizontal = 8.dp, vertical = if (tiny) 1.dp else 4.dp)
                 .clickable(open),
             verticalAlignment = Alignment.CenterVertically,

@@ -297,7 +297,7 @@ private fun drawGlassFace(context: Context, theme: WidgetTheme, face: MiniFace, 
             val fill = RectF(track.left, track.top, track.left + track.width() * row.fraction.coerceIn(0f, 1f), track.bottom)
             canvas.drawRoundRect(fill, barH / 2f, barH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = row.color })
             val gloss = RectF(fill.left + barH * 0.3f, fill.top + barH * 0.1f, fill.right - barH * 0.3f, fill.top + barH * 0.46f)
-            if (gloss.width() > 1f) canvas.drawRoundRect(gloss, barH / 4f, barH / 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF })
+            if (fill.width() > barH * 1.6f && gloss.width() > 1f) canvas.drawRoundRect(gloss, barH / 4f, barH / 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF })
         }
         val capW = capPaint.measureText(row.value) + u(14f)
         val capH = barH - u(3f)
