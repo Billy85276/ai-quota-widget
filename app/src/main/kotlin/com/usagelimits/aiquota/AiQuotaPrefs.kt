@@ -81,6 +81,8 @@ data class WidgetPrefs(
     val miniPaused: Boolean = false,
     val miniAnchorAt: Long = 0L,
     val labelLang: LabelLang = LabelLang.AUTO,
+    /** Settings page: the one-row (4x1) card sits above the theme card, so its preview is in view. */
+    val miniOnTop: Boolean = true,
 ) {
 
     val labelSp: Int get() = intArrayOf(10, 12, 14)[labelSize.coerceIn(0, 2)]
@@ -154,6 +156,8 @@ class AiQuotaPrefs(private val context: Context) {
 
     suspend fun setLabelLang(value: LabelLang) = edit { it[LABEL_LANG] = value.id }
 
+    suspend fun setMiniOnTop(value: Boolean) = edit { it[MINI_ON_TOP] = value }
+
     suspend fun setPrimary(provider: ProviderId, accountId: String) =
         edit { it[primaryKey(provider)] = accountId }
 
@@ -183,6 +187,7 @@ class AiQuotaPrefs(private val context: Context) {
         miniPaused = stored[MINI_PAUSED] ?: false,
         miniAnchorAt = stored[MINI_ANCHOR] ?: 0L,
         labelLang = LabelLang.fromId(stored[LABEL_LANG]),
+        miniOnTop = stored[MINI_ON_TOP] ?: true,
     )
 
     private fun primaryKey(provider: ProviderId) = stringPreferencesKey("primary_${provider.id}")
@@ -191,6 +196,7 @@ class AiQuotaPrefs(private val context: Context) {
         val THEME = stringPreferencesKey("theme")
         val THEME_CHOSEN = booleanPreferencesKey("theme_chosen_v2")
         val LABEL_LANG = stringPreferencesKey("label_lang")
+        val MINI_ON_TOP = booleanPreferencesKey("mini_on_top")
         val REFRESH_REQUESTED = longPreferencesKey("refresh_requested_at")
         val LABEL_SIZE = intPreferencesKey("label_size")
         val CLOCK_24 = booleanPreferencesKey("clock_24")

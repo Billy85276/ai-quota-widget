@@ -96,4 +96,7 @@
     <string name="aiq_lang_auto">Follow theme</string>
     <string name="aiq_lang_en">English (5H / week)</string>
     <string name="aiq_lang_zh">Chinese (5時 / 週)</string>
+    <string name="aiq_open_widget_settings">Widget settings (look and preview)</string>
+    <string name="aiq_move_up">Move to top</string>
+    <string name="aiq_move_down">Move back</string>
 </resources>

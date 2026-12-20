@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.updateAll
+import kotlinx.coroutines.flow.map
 import com.usagelimits.BuildConfig
 import com.usagelimits.R
 import com.usagelimits.aiquota.update.UpdateController
@@ -57,6 +58,16 @@ import com.usagelimits.ui.theme.UsageColors
 import com.usagelimits.ui.theme.entrance
 import kotlinx.coroutines.launch
 
+/**
+ * Repaints the home-screen widgets from the saved choices. Only the local cache is read; nothing is
+ * fetched. A second pass shortly after covers a launcher that kept the first picture.
+ */
+internal suspend fun repaintWidgets(app: android.content.Context) {
+    TQuotaWidget().updateAll(app)
+    kotlinx.coroutines.delay(700)
+    TQuotaWidget().updateAll(app)
+}
+
 /** This fork's two settings: how the widget looks, and which version is installed. */
 @Composable
 fun AiQuotaSettings() {
@@ -64,8 +75,14 @@ fun AiQuotaSettings() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // With the richer finish each card sits under a heading, so the groups are easy to tell apart.
         if (polish) SectionHeader(stringResource(R.string.ui_section_widget))
+        val context = LocalContext.current
+        val store = remember { AiQuotaPrefs(context.applicationContext) }
+        val miniOnTop by store.prefs.map { it.miniOnTop }.collectAsState(initial = true)
+        // The one-row card can sit above the theme card, so a theme tap shows its result without scrolling.
+        if (miniOnTop) LayoutCard(mini = true)
         ThemeCard()
-        LayoutCard()
+        LayoutCard(mini = false)
+        if (!miniOnTop) LayoutCard(mini = true)
         if (polish) SectionHeader(stringResource(R.string.aiq_update_channel))
         VersionCard()
     }
@@ -112,7 +129,7 @@ private fun ThemeCard() {
                             .selectable(selected = selected, role = Role.RadioButton) {
                                 scope.launch {
                                     store.setTheme(theme)
-                                    TQuotaWidget().updateAll(context.applicationContext)
+                                    repaintWidgets(context.applicationContext)
                                 }
                             },
                         contentAlignment = Alignment.Center,
@@ -143,7 +160,7 @@ private fun ThemeCard() {
         ) { picked ->
             scope.launch {
                 store.setLabelLang(picked)
-                TQuotaWidget().updateAll(context.applicationContext)
+                repaintWidgets(context.applicationContext)
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -162,7 +179,7 @@ private fun ThemeCard() {
                         .selectable(selected = selected, role = Role.RadioButton) {
                             scope.launch {
                                 store.setLabelSize(index)
-                                TQuotaWidget().updateAll(context.applicationContext)
+                                repaintWidgets(context.applicationContext)
                             }
                         },
                     contentAlignment = androidx.compose.ui.Alignment.Center,
@@ -187,7 +204,7 @@ private fun ThemeCard() {
                         .selectable(selected = selected, role = Role.RadioButton) {
                             scope.launch {
                                 store.setClock24(is24)
-                                TQuotaWidget().updateAll(context.applicationContext)
+                                repaintWidgets(context.applicationContext)
                             }
                         },
                     contentAlignment = androidx.compose.ui.Alignment.Center,
@@ -213,7 +230,7 @@ private fun ThemeCard() {
  * moment a choice is tapped, so nobody has to save and go look at the home screen.
  */
 @Composable
-private fun LayoutCard() {
+private fun LayoutCard(mini: Boolean) {
     val context = LocalContext.current
     val store = remember { AiQuotaPrefs(context.applicationContext) }
     val prefs by store.prefs.collectAsState(initial = WidgetPrefs())
@@ -227,10 +244,10 @@ private fun LayoutCard() {
     fun commit(change: suspend () -> Unit) {
         scope.launch {
             change()
-            TQuotaWidget().updateAll(context.applicationContext)
+            repaintWidgets(context.applicationContext)
         }
     }
-    UsageCard(Modifier.entrance("settings:layout", 2)) {
+    if (!mini) UsageCard(Modifier.entrance("settings:layout", 2)) {
         Text(stringResource(R.string.aiq_standard_group), style = MaterialTheme.typography.titleMedium, color = UsageColors.Ink)
         Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.aiq_preview), style = MaterialTheme.typography.bodySmall, color = UsageColors.Muted)
@@ -248,9 +265,18 @@ private fun LayoutCard() {
             prefs.layout, perRow = 2,
         ) { picked -> commit { store.setLayout(picked) } }
     }
-    Spacer(Modifier.height(8.dp))
-    UsageCard(Modifier.entrance("settings:mini", 2)) {
-        Text(stringResource(R.string.aiq_mini_group), style = MaterialTheme.typography.titleMedium, color = UsageColors.Ink)
+    if (mini) UsageCard(Modifier.entrance("settings:mini", 2)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.aiq_mini_group),
+                style = MaterialTheme.typography.titleMedium, color = UsageColors.Ink,
+                modifier = Modifier.weight(1f),
+            )
+            // Where this card sits on the page: above the theme card, or back below the other card.
+            androidx.compose.material3.TextButton(onClick = { scope.launch { store.setMiniOnTop(!prefs.miniOnTop) } }) {
+                Text(stringResource(if (prefs.miniOnTop) R.string.aiq_move_down else R.string.aiq_move_up))
+            }
+        }
         Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.aiq_preview), style = MaterialTheme.typography.bodySmall, color = UsageColors.Muted)
         Spacer(Modifier.height(8.dp))

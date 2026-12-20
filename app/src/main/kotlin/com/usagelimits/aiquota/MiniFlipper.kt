@@ -234,7 +234,7 @@ internal fun drawMiniFace(context: Context, theme: WidgetTheme, face: MiniFace, 
 /** Where the glass face's header (name + buttons) starts from the top, in px. Shared with the button overlay. */
 internal fun glassHeaderTop(heightPx: Int, density: Float, rows: Int): Float {
     val s = glassScale(heightPx, density)
-    val total = (28f + 4f + 19f * rows + 5f * (rows - 1).coerceAtLeast(0)) * density * s
+    val total = (28f + 3f + 27f * rows + 4f * (rows - 1).coerceAtLeast(0)) * density * s
     return ((heightPx - total) / 2f).coerceAtLeast(0f)
 }
 
@@ -276,15 +276,18 @@ private fun drawGlassFace(context: Context, theme: WidgetTheme, face: MiniFace, 
     val titlePaint = paint(18f, ink, true)
     val buttonRoom = u(26f) * 2f + u(10f)
     canvas.drawText(ellipsize(titlePaint, face.title, right - left - buttonRoom), left, baseline(titlePaint, top + headerH / 2f), titlePaint)
-    top += headerH + u(4f)
+    top += headerH + u(3f)
 
-    val labelPaint = paint(14f, ink, true)
-    val labelW = u(40f)
-    val capPaint = paint(11f, ink, true)
-    val timePaint = paint(11f, muted, false, medium = true)
-    val timeW = if (wideReset) timePaint.measureText("12/20 20:00") + u(6f) else 0f
-    val barH = u(18f)
-    val rowH = u(19f)
+    val labelPaint = paint(15f, ink, true)
+    val labelW = u(42f)
+    val capPaint = paint(15f, ink, true)
+    val timePaint = paint(12f, muted, false, medium = true)
+    // The time column is as wide as the longest time shown, the same on every row; with no date
+    // anywhere it is narrow and the bars run on to the right.
+    val widest = rows.maxOfOrNull { timePaint.measureText(it.reset) } ?: 0f
+    val timeW = if (wideReset && widest > 0f) widest + u(8f) else 0f
+    val barH = u(25f)
+    val rowH = u(27f)
     rows.forEachIndexed { index, row ->
         val mid = top + rowH / 2f
         val lw = labelPaint.measureText(row.label)
@@ -299,8 +302,8 @@ private fun drawGlassFace(context: Context, theme: WidgetTheme, face: MiniFace, 
             val gloss = RectF(fill.left + barH * 0.3f, fill.top + barH * 0.1f, fill.right - barH * 0.3f, fill.top + barH * 0.46f)
             if (fill.width() > barH * 1.6f && gloss.width() > 1f) canvas.drawRoundRect(gloss, barH / 4f, barH / 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF })
         }
-        val capW = capPaint.measureText(row.value) + u(14f)
-        val capH = barH - u(3f)
+        val capW = capPaint.measureText(row.value) + u(18f)
+        val capH = barH - u(5f)
         val cx = (track.left + track.right) / 2f
         if (track.width() > capW + 4f * d) {
             val cap = RectF(cx - capW / 2f, mid - capH / 2f, cx + capW / 2f, mid + capH / 2f)
@@ -313,7 +316,7 @@ private fun drawGlassFace(context: Context, theme: WidgetTheme, face: MiniFace, 
         if (timeW > 0f && row.reset.isNotEmpty()) {
             canvas.drawText(ellipsize(timePaint, row.reset, timeW), barRight + u(6f), baseline(timePaint, mid), timePaint)
         }
-        top += rowH + u(5f)
+        top += rowH + u(4f)
     }
 }
 

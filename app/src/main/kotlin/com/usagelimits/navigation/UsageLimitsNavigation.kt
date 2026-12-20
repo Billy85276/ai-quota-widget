@@ -669,6 +669,13 @@ AccountDetailScreen(
                     supportsResetCredits = supportsCredits,
                     accountStorageUnreadable = state.accountStorageUnreadable,
                     onRetryStorage = viewModel::retryAccountStorage,
+                    onOpenSettings = {
+                        navController.navigate(Destination.Settings.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                     onReconnect = { usage?.account?.provider?.let { navController.navigate(Destination.AddAccount.of(it)) } },
                     onRefresh = { accountId?.let(viewModel::refreshAccount) },
                     onConsumeResetCredit = { accountId?.let(viewModel::consumeResetCredit) },

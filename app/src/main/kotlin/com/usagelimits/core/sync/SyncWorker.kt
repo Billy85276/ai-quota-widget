@@ -100,6 +100,13 @@ class SyncWorker(
             }
         }
 
+        // Coming back to the app is not worth a provider call when one just finished: going to the
+        // home screen and back several times used to hit the provider's rate limit.
+        if (inputData.getBoolean(KEY_ON_OPEN, false)) {
+            val last = container.settingsStore.diagnostics.first().lastSyncAttemptAt
+            if (last != null && now - last in 0 until OPEN_MIN_GAP_MS) return emptyList()
+        }
+
         val manual = inputData.getBoolean(KEY_MANUAL, false)
         if (manual) reconcileForManualRefresh(applicationContext, container.settingsStore.settings)
         container.settingsStore.recordSyncAttempt(now)
@@ -127,6 +134,12 @@ class SyncWorker(
 
         /** Set by widget-driven triggers: fetch only when the cache is older than the interval. */
         internal const val KEY_ONLY_IF_AGED = "onlyIfAged"
+
+        /** Set when the trigger is only "the app came to the front". */
+        internal const val KEY_ON_OPEN = "onOpen"
+
+        /** Opening the app skips the fetch when a pass started less than this long ago. */
+        internal const val OPEN_MIN_GAP_MS = 5L * 60 * 1000
 
         /** Tags the `onlyIfAged` one-shot, so a user's tap can find and supersede it. */
         internal const val AGED_TAG = "usage_sync_aged"
@@ -263,7 +276,7 @@ class SyncWorker(
         internal fun syncOnOpen(context: Context) = synchronized(triggerLock) {
             val manager = WorkManager.getInstance(context)
             manager.cancelAllWorkByTag(AGED_TAG)
-            enqueueOneShot(manager, onlyIfAged = false, manual = false)
+            enqueueOneShot(manager, onlyIfAged = false, manual = false, onOpen = true)
         }
 
         /** Automatic widget updates and presentation boundaries read only when due. */
@@ -274,10 +287,10 @@ class SyncWorker(
         // Serialize each cancel/enqueue pair so a lower-priority trigger cannot take the name in between.
         private val triggerLock = Any()
 
-        private fun enqueueOneShot(manager: WorkManager, onlyIfAged: Boolean, manual: Boolean) {
+        private fun enqueueOneShot(manager: WorkManager, onlyIfAged: Boolean, manual: Boolean, onOpen: Boolean = false) {
             val request = OneTimeWorkRequestBuilder<SyncWorker>()
                 .setConstraints(connected())
-                .setInputData(workDataOf(KEY_ONLY_IF_AGED to onlyIfAged, KEY_MANUAL to manual))
+                .setInputData(workDataOf(KEY_ONLY_IF_AGED to onlyIfAged, KEY_MANUAL to manual, KEY_ON_OPEN to onOpen))
                 .apply {
                     if (onlyIfAged) addTag(AGED_TAG) else if (!manual) addTag(FOREGROUND_TAG)
                 }

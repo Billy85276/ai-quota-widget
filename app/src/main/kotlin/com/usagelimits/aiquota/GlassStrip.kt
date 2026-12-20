@@ -58,7 +58,7 @@ internal fun GlassStrip(
 
     val cells = miniCells(account, frame.prefs.miniBars)
     Row(
-        root.padding(horizontal = 12.dp, vertical = u(8f)).clickable(open),
+        root.padding(horizontal = 12.dp, vertical = u(6f)).clickable(open),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(ImageProvider(icon(provider)), provider.displayName, modifier = GlanceModifier.size(u(58f)))
@@ -72,10 +72,15 @@ internal fun GlassStrip(
                 Spacer(GlanceModifier.width(4.dp))
                 GlassRefresh(theme, u(26f))
             }
-            Spacer(GlanceModifier.height(u(4f)))
+            Spacer(GlanceModifier.height(u(3f)))
+            val context = LocalContext.current
+            val resets = cells.map { glassReset(context, it, frame) }
+            // One width for every row's time: as wide as the longest one, so a row with no date does
+            // not leave a gap and the bars all end together.
+            val timeW = if (wideReset) resets.maxOfOrNull { it.length }?.takeIf { it > 0 }?.let { (it * 6.4f + 6f) * s } else null
             cells.forEachIndexed { index, cell ->
-                if (index > 0) Spacer(GlanceModifier.height(u(5f)))
-                GlassRow(frame, cell, account.stale, wideReset, s)
+                if (index > 0) Spacer(GlanceModifier.height(u(4f)))
+                GlassRow(frame, cell, account.stale, resets[index], timeW, s)
             }
         }
     }
@@ -99,41 +104,43 @@ private fun GlassRefresh(theme: WidgetTheme, side: Dp) {
 }
 
 @Composable
-private fun GlassRow(frame: TQuotaFrame, cell: QuotaCell, stale: Boolean, wideReset: Boolean, s: Float) {
+private fun GlassRow(frame: TQuotaFrame, cell: QuotaCell, stale: Boolean, reset: String, timeW: Float?, s: Float) {
     val context = LocalContext.current
     val theme = frame.prefs.theme
     val shown = shownPercent(cell, frame.mode)
     val barColor = ColorProvider(if (stale) theme.muted else usageColor(theme, cell.usedPercent ?: 0.0))
     val capBg = ColorProvider(if (theme.light) Color(0xDBFFFFFF) else Color(0xD10F172A))
-    val reset = when {
-        cell.state == CellState.DUE -> context.getString(R.string.aiq_due)
-        cell.resetAt != null && cell.resetAt > frame.nowMs -> clockTime(cell.resetAt, frame.nowMs, frame.prefs.clock24)
-        else -> ""
-    }
-    Row(GlanceModifier.fillMaxWidth().height((19f * s).dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(GlanceModifier.fillMaxWidth().height((27f * s).dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             kindText(context, cell.kind, frame.prefs), maxLines = 1,
-            modifier = GlanceModifier.width((40f * s).dp),
-            style = text(theme.ink, (14f * s).toInt().coerceAtLeast(10), FontWeight.Bold, TextAlign.Center),
+            modifier = GlanceModifier.width((42f * s).dp),
+            style = text(theme.ink, (15f * s).toInt().coerceAtLeast(10), FontWeight.Bold, TextAlign.Center),
         )
         Spacer(GlanceModifier.width((6f * s).dp))
-        Box(GlanceModifier.defaultWeight().height((18f * s).dp), contentAlignment = Alignment.Center) {
+        Box(GlanceModifier.defaultWeight().height((25f * s).dp), contentAlignment = Alignment.Center) {
             LinearProgressIndicator(
                 progress = if (shown == null) 0f else shown / 100f,
                 modifier = GlanceModifier.fillMaxSize(), color = barColor, backgroundColor = ColorProvider(theme.track),
             )
             Text(
                 if (shown == null) "–" else "$shown%", maxLines = 1,
-                modifier = GlanceModifier.background(capBg).cornerRadius(9.dp).padding(horizontal = 7.dp),
-                style = text(theme.ink, (11f * s).toInt().coerceAtLeast(9), FontWeight.Bold, TextAlign.Center),
+                modifier = GlanceModifier.background(capBg).cornerRadius(11.dp).padding(horizontal = 9.dp),
+                style = text(theme.ink, (15f * s).toInt().coerceAtLeast(10), FontWeight.Bold, TextAlign.Center),
             )
         }
-        if (wideReset) {
+        if (timeW != null) {
             Spacer(GlanceModifier.width((6f * s).dp))
             Text(
-                reset, maxLines = 1, modifier = GlanceModifier.width((66f * s).dp),
-                style = text(theme.muted, (11f * s).toInt().coerceAtLeast(9), FontWeight.Medium),
+                reset, maxLines = 1, modifier = GlanceModifier.width(timeW.dp),
+                style = text(theme.muted, (12f * s).toInt().coerceAtLeast(9), FontWeight.Medium),
             )
         }
     }
+}
+
+/** The reset time a glass row shows: "due", a clock time, or nothing. */
+private fun glassReset(context: android.content.Context, cell: QuotaCell, frame: TQuotaFrame): String = when {
+    cell.state == CellState.DUE -> context.getString(R.string.aiq_due)
+    cell.resetAt != null && cell.resetAt > frame.nowMs -> clockTime(cell.resetAt, frame.nowMs, frame.prefs.clock24)
+    else -> ""
 }

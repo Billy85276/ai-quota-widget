@@ -83,6 +83,8 @@ fun AccountDetailScreen(
     onBack: () -> Unit = {},
     accountStorageUnreadable: Boolean = false,
     onRetryStorage: () -> Unit = {},
+    /** A shortcut to the Settings tab (the widget's look lives there); hidden when null. */
+    onOpenSettings: (() -> Unit)? = null,
 ) {
     if (usage == null) {
         Column(
@@ -300,6 +302,9 @@ fun AccountDetailScreen(
         }
 
         item { OutlineButton(stringResource(R.string.account_refresh_now), onRefresh, Modifier.fillMaxWidth().padding(top = 4.dp)) }
+        if (onOpenSettings != null) {
+            item { OutlineButton(stringResource(R.string.aiq_open_widget_settings), onOpenSettings, Modifier.fillMaxWidth()) }
+        }
 
         // Destructive and rare: its own section, last, with the consequence stated above it.
         item {

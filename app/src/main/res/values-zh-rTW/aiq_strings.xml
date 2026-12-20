@@ -96,4 +96,7 @@
     <string name="aiq_lang_auto">跟隨主題</string>
     <string name="aiq_lang_en">English（5H／week）</string>
     <string name="aiq_lang_zh">中文（5時／週）</string>
+    <string name="aiq_open_widget_settings">前往小工具設定（外觀、預覽）</string>
+    <string name="aiq_move_up">移到最上面</string>
+    <string name="aiq_move_down">移回原位</string>
 </resources>
