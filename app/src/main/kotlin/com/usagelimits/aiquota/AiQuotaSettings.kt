@@ -83,8 +83,15 @@ private fun ThemeCard() {
             style = MaterialTheme.typography.titleMedium,
             color = UsageColors.Ink,
         )
-        // Light looks on the first row, dark ones on the second.
-        WidgetTheme.entries.chunked(5).forEach { themes ->
+        // The Apple glass looks first and named, then the earlier colours.
+        val (glassThemes, colourThemes) = WidgetTheme.entries.partition { it.glass }
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.aiq_theme_glass_group), style = MaterialTheme.typography.titleSmall, color = UsageColors.Ink)
+        (listOf(glassThemes) + colourThemes.chunked(5)).forEachIndexed { rowIndex, themes ->
+            if (rowIndex == 1) {
+                Spacer(Modifier.height(14.dp))
+                Text(stringResource(R.string.aiq_theme_colour_group), style = MaterialTheme.typography.titleSmall, color = UsageColors.Ink)
+            }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 themes.forEach { theme ->
@@ -121,6 +128,22 @@ private fun ThemeCard() {
                         }
                     }
                 }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(stringResource(R.string.aiq_label_lang), style = MaterialTheme.typography.titleSmall, color = UsageColors.Ink)
+        Spacer(Modifier.height(6.dp))
+        Choices(
+            listOf(
+                LabelLang.AUTO to stringResource(R.string.aiq_lang_auto),
+                LabelLang.EN to stringResource(R.string.aiq_lang_en),
+                LabelLang.ZH to stringResource(R.string.aiq_lang_zh),
+            ),
+            prefs.labelLang, perRow = 3,
+        ) { picked ->
+            scope.launch {
+                store.setLabelLang(picked)
+                TQuotaWidget().updateAll(context.applicationContext)
             }
         }
         Spacer(Modifier.height(14.dp))

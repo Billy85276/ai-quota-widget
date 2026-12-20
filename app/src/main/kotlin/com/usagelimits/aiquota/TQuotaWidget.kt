@@ -522,8 +522,8 @@ internal fun Bar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            context.getString(kindLabel(cell.kind)), maxLines = 1,
-            modifier = GlanceModifier.width(sized(if (compact) 20 else frame.prefs.labelWidthDp)),
+            kindText(context, cell.kind, frame.prefs), maxLines = 1,
+            modifier = GlanceModifier.width(sized((if (compact) 20 else frame.prefs.labelWidthDp) + (if (englishLabels(frame.prefs)) 12 else 0))),
             style = text(if (empty) theme.muted else theme.ink, if (compact) 10 else frame.prefs.labelSp, FontWeight.Bold),
         )
         if (empty) {
@@ -602,7 +602,7 @@ private fun MiniRow(frame: TQuotaFrame, column: QuotaColumn, showRefresh: Boolea
             Spacer(GlanceModifier.width(6.dp))
             listOf(account.main.short, account.main.long).forEach { cell ->
                 Row(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(context.getString(kindLabel(cell.kind)), maxLines = 1, style = text(theme.muted, 9, FontWeight.Bold))
+                    Text(kindText(context, cell.kind, frame.prefs), maxLines = 1, style = text(theme.muted, 9, FontWeight.Bold))
                     Spacer(GlanceModifier.width(3.dp))
                     EmptyTrack(theme, GlanceModifier.defaultWeight().height(5.dp))
                     Spacer(GlanceModifier.width(4.dp))
@@ -614,7 +614,7 @@ private fun MiniRow(frame: TQuotaFrame, column: QuotaColumn, showRefresh: Boolea
                 val color = if (cell.state != CellState.OK || account.stale) theme.muted
                 else usageColor(theme, cell.usedPercent ?: 0.0)
                 Text(
-                    context.getString(kindLabel(cell.kind)) + " " + value, maxLines = 1,
+                    kindText(context, cell.kind, frame.prefs) + " " + value, maxLines = 1,
                     modifier = GlanceModifier.defaultWeight(), style = text(color, 12, FontWeight.Bold),
                 )
             }
@@ -643,6 +643,21 @@ internal fun usageColor(theme: WidgetTheme, used: Double): Color = when {
     used >= 60 -> if (theme.light) Color(0xFFB45309) else Color(0xFFEAB308)
     else -> green(theme)
 }
+
+/** "5H" / "week" in English for the glass looks (or when chosen), the app's own words otherwise. */
+internal fun englishLabels(prefs: WidgetPrefs): Boolean =
+    prefs.labelLang == LabelLang.EN || (prefs.labelLang == LabelLang.AUTO && prefs.theme.glass)
+
+internal fun kindText(context: Context, kind: CellKind, prefs: WidgetPrefs): String =
+    if (englishLabels(prefs)) {
+        when (kind) {
+            CellKind.FIVE_HOUR -> "5H"
+            CellKind.WEEKLY -> "week"
+            CellKind.MONTHLY -> "month"
+        }
+    } else {
+        context.getString(kindLabel(kind))
+    }
 
 internal fun kindLabel(kind: CellKind): Int = when (kind) {
     CellKind.FIVE_HOUR -> R.string.aiq_five_hour

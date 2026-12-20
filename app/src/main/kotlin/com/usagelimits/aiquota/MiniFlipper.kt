@@ -11,6 +11,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.TextPaint
+import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
@@ -61,7 +62,7 @@ internal fun miniFaces(context: Context, frame: TQuotaFrame): List<MiniFace> {
         }
         val noData = account.noData
         val rows = miniCells(account, prefs.miniBars).map { cell ->
-            val label = context.getString(kindLabel(cell.kind))
+            val label = kindText(context, cell.kind, prefs)
             if (noData != null) {
                 MiniFaceRow(label, "", 0f, theme.muted.toArgb(), "")
             } else {
@@ -92,9 +93,16 @@ internal fun drawMiniFace(context: Context, theme: WidgetTheme, face: MiniFace, 
     val textScale = density * context.resources.configuration.fontScale.coerceAtLeast(1f)
     val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    ContextCompat.getDrawable(context, theme.card)?.mutate()?.let {
-        it.setBounds(0, 0, w, h)
-        it.draw(canvas)
+    // The glass look is one pane (the panel behind the widget); no second card is drawn on it.
+    if (theme.glass && face.rows.isNotEmpty() && face.note == null) {
+        drawGlassFace(context, theme, face, canvas, w, h, wideReset)
+        return bitmap
+    }
+    if (!theme.glass) {
+        ContextCompat.getDrawable(context, theme.card)?.mutate()?.let {
+            it.setBounds(0, 0, w, h)
+            it.draw(canvas)
+        }
     }
     val pad = 8f * density
     val rowCount = face.rows.size
@@ -222,6 +230,93 @@ internal fun drawMiniFace(context: Context, theme: WidgetTheme, face: MiniFace, 
     return bitmap
 }
 
+
+/** Where the glass face's header (name + buttons) starts from the top, in px. Shared with the button overlay. */
+internal fun glassHeaderTop(heightPx: Int, density: Float, rows: Int): Float {
+    val s = glassScale(heightPx, density)
+    val total = (28f + 4f + 19f * rows + 5f * (rows - 1).coerceAtLeast(0)) * density * s
+    return ((heightPx - total) / 2f).coerceAtLeast(0f)
+}
+
+internal fun glassScale(heightPx: Int, density: Float): Float = (heightPx / (106f * density)).coerceIn(0.62f, 1.35f)
+
+/**
+ * The glass face, drawn like the design file: a big icon, the plan name, two thick bars with the
+ * figure in a glass capsule, and the reset time. The buttons are views laid over its top right.
+ */
+private fun drawGlassFace(context: Context, theme: WidgetTheme, face: MiniFace, canvas: Canvas, w: Int, h: Int, wideReset: Boolean) {
+    val d = context.resources.displayMetrics.density
+    val fontScale = context.resources.configuration.fontScale.coerceAtLeast(1f)
+    val s = glassScale(h, d)
+    fun u(v: Float) = v * d * s
+    fun paint(size: Float, color: Int, bold: Boolean, medium: Boolean = false) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = u(size) * fontScale.coerceAtMost(1.15f)
+        this.color = color
+        typeface = if (bold) Typeface.DEFAULT_BOLD else if (medium) Typeface.create("sans-serif-medium", Typeface.NORMAL) else Typeface.DEFAULT
+    }
+    fun baseline(p: TextPaint, mid: Float) = mid - (p.ascent() + p.descent()) / 2f
+
+    val ink = theme.ink.toArgb()
+    val muted = theme.muted.toArgb()
+    val pad = 12f * d
+    val iconSide = minOf(u(58f), h - 8f * d)
+    val iconBitmap = BitmapFactory.decodeResource(context.resources, icon(face.provider))
+    canvas.drawBitmap(
+        iconBitmap, null,
+        RectF(pad, (h - iconSide) / 2f, pad + iconSide, (h + iconSide) / 2f),
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG),
+    )
+    val left = pad + iconSide + u(10f)
+    val right = w - pad
+    val rows = face.rows
+    var top = glassHeaderTop(h, d, rows.size)
+
+    // The plan name; the buttons sit over the right end of this line.
+    val headerH = u(28f)
+    val titlePaint = paint(18f, ink, true)
+    val buttonRoom = u(26f) * 2f + u(10f)
+    canvas.drawText(ellipsize(titlePaint, face.title, right - left - buttonRoom), left, baseline(titlePaint, top + headerH / 2f), titlePaint)
+    top += headerH + u(4f)
+
+    val labelPaint = paint(14f, ink, true)
+    val labelW = u(40f)
+    val capPaint = paint(11f, ink, true)
+    val timePaint = paint(11f, muted, false, medium = true)
+    val timeW = if (wideReset) timePaint.measureText("12/20 20:00") + u(6f) else 0f
+    val barH = u(18f)
+    val rowH = u(19f)
+    rows.forEachIndexed { index, row ->
+        val mid = top + rowH / 2f
+        val lw = labelPaint.measureText(row.label)
+        canvas.drawText(row.label, left + (labelW - lw) / 2f, baseline(labelPaint, mid), labelPaint)
+        val barLeft = left + labelW + u(6f)
+        val barRight = right - timeW
+        val track = RectF(barLeft, mid - barH / 2f, barRight.coerceAtLeast(barLeft + 1f), mid + barH / 2f)
+        canvas.drawRoundRect(track, barH / 2f, barH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.track.toArgb() })
+        if (row.fraction > 0f) {
+            val fill = RectF(track.left, track.top, track.left + track.width() * row.fraction.coerceIn(0f, 1f), track.bottom)
+            canvas.drawRoundRect(fill, barH / 2f, barH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = row.color })
+            val gloss = RectF(fill.left + barH * 0.3f, fill.top + barH * 0.1f, fill.right - barH * 0.3f, fill.top + barH * 0.46f)
+            if (gloss.width() > 1f) canvas.drawRoundRect(gloss, barH / 4f, barH / 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF })
+        }
+        val capW = capPaint.measureText(row.value) + u(14f)
+        val capH = barH - u(3f)
+        val cx = (track.left + track.right) / 2f
+        if (track.width() > capW + 4f * d) {
+            val cap = RectF(cx - capW / 2f, mid - capH / 2f, cx + capW / 2f, mid + capH / 2f)
+            canvas.drawRoundRect(cap, capH / 2f, capH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (theme.light) 0xDBFFFFFF.toInt() else 0xD10F172A.toInt() })
+            canvas.drawRoundRect(cap, capH / 2f, capH / 2f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE; strokeWidth = 0.75f * d; color = if (theme.light) 0xF2FFFFFF.toInt() else 0x52FFFFFF
+            })
+            canvas.drawText(row.value, cx - capPaint.measureText(row.value) / 2f, baseline(capPaint, mid), capPaint)
+        }
+        if (timeW > 0f && row.reset.isNotEmpty()) {
+            canvas.drawText(ellipsize(timePaint, row.reset, timeW), barRight + u(6f), baseline(timePaint, mid), timePaint)
+        }
+        top += rowH + u(5f)
+    }
+}
+
 private fun ellipsize(paint: TextPaint, text: String, maxWidth: Float): String {
     if (paint.measureText(text) <= maxWidth) return text
     var end = text.length
@@ -231,6 +326,9 @@ private fun ellipsize(paint: TextPaint, text: String, maxWidth: Float): String {
 
 private val FACE_IDS = intArrayOf(R.id.aiq_face_0, R.id.aiq_face_1, R.id.aiq_face_2)
 private val PAUSE_IDS = intArrayOf(R.id.aiq_pause_0, R.id.aiq_pause_1, R.id.aiq_pause_2)
+// The glass faces carry their buttons at the top right, in their own boxes.
+private val GBOX_IDS = intArrayOf(R.id.aiq_gbox_0, R.id.aiq_gbox_1, R.id.aiq_gbox_2)
+private val GPAUSE_IDS = intArrayOf(R.id.aiq_gpause_0, R.id.aiq_gpause_1, R.id.aiq_gpause_2)
 
 private fun flipperLayout(frame: TQuotaFrame): Int = when {
     frame.prefs.miniPaused -> R.layout.aiq_flipper_still
@@ -265,9 +363,32 @@ internal fun miniFlipperViews(context: Context, frame: TQuotaFrame, widthPx: Int
         views.setTextViewText(PAUSE_IDS[index], if (frame.prefs.miniPaused) "▶" else "❚❚")
         views.setTextColor(PAUSE_IDS[index], theme.ink.toArgb())
         views.setOnClickPendingIntent(PAUSE_IDS[index], flipIntent(context, MiniFlipReceiver.ACTION_PAUSE, index))
+        // Glass: the pause button leaves the middle and joins the refresh button at the top right.
+        val glassFace = theme.glass && face.rows.isNotEmpty() && face.note == null
+        views.setViewVisibility(PAUSE_IDS[index], if (glassFace) View.GONE else View.VISIBLE)
+        views.setViewVisibility(GBOX_IDS[index], if (glassFace) View.VISIBLE else View.GONE)
+        views.setTextViewText(GPAUSE_IDS[index], if (frame.prefs.miniPaused) "▶" else "❚❚")
+        views.setTextColor(GPAUSE_IDS[index], theme.ink.toArgb())
+        views.setOnClickPendingIntent(GPAUSE_IDS[index], flipIntent(context, MiniFlipReceiver.ACTION_PAUSE, index))
+        if (glassFace) {
+            val d = context.resources.displayMetrics.density
+            val top = glassHeaderTop(heightPx, d, face.rows.size) + (28f * d * glassScale(heightPx, d) - 26f * d) / 2f
+            views.setViewPadding(GBOX_IDS[index], 0, top.toInt().coerceAtLeast(0), (12f * d + 26f * d + 6f * d).toInt(), 0)
+        }
+    }
+    val glassRefresh = theme.glass
+    views.setViewVisibility(R.id.aiq_refresh, if (glassRefresh) View.GONE else View.VISIBLE)
+    views.setViewVisibility(R.id.aiq_grefresh_box, if (glassRefresh) View.VISIBLE else View.GONE)
+    if (glassRefresh) {
+        val d = context.resources.displayMetrics.density
+        val rows = miniFaces(context, frame).maxOfOrNull { it.rows.size.coerceAtLeast(1) } ?: 2
+        val top = glassHeaderTop(heightPx, d, rows) + (28f * d * glassScale(heightPx, d) - 26f * d) / 2f
+        views.setViewPadding(R.id.aiq_grefresh_box, 0, top.toInt().coerceAtLeast(0), (12f * d).toInt(), 0)
     }
     views.setInt(R.id.aiq_refresh, "setColorFilter", theme.ink.toArgb())
+    views.setInt(R.id.aiq_grefresh, "setColorFilter", theme.ink.toArgb())
     views.setOnClickPendingIntent(R.id.aiq_refresh, flipIntent(context, MiniFlipReceiver.ACTION_REFRESH, 0))
+    views.setOnClickPendingIntent(R.id.aiq_grefresh, flipIntent(context, MiniFlipReceiver.ACTION_REFRESH, 0))
     views.setDisplayedChild(R.id.aiq_flipper, startIndex.coerceIn(0, FACE_IDS.size - 1))
     return views
 }

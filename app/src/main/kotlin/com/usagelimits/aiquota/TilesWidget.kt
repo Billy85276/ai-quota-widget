@@ -143,7 +143,7 @@ private fun QuotaTile(frame: TQuotaFrame, column: QuotaColumn, modifier: GlanceM
                     Text(shown?.let { "$it%" } ?: "–", maxLines = 1, style = text(color, 28, FontWeight.Bold))
                     if (showKind && cell != null) {
                         Spacer(GlanceModifier.width(3.dp))
-                        Text(context.getString(kindLabel(cell.kind)), maxLines = 1, style = text(theme.muted, 11, FontWeight.Bold))
+                        Text(kindText(context, cell.kind, frame.prefs), maxLines = 1, style = text(theme.muted, 11, FontWeight.Bold))
                     }
                 }
             }
@@ -219,7 +219,7 @@ private fun OtherRow(frame: TQuotaFrame, provider: ProviderId, account: QuotaAcc
                 val value = shownPercent(cell, frame.mode)?.let { "$it%" } ?: "–"
                 val color = if (cell.state != CellState.OK || account.stale) theme.muted else usageColor(theme, cell.usedPercent ?: 0.0)
                 Text(
-                    context.getString(kindLabel(cell.kind)) + " " + value, maxLines = 1,
+                    kindText(context, cell.kind, frame.prefs) + " " + value, maxLines = 1,
                     modifier = GlanceModifier.width(sized(56)), style = text(color, 10, FontWeight.Bold),
                 )
             }
@@ -267,6 +267,10 @@ internal fun MiniStrip(frame: TQuotaFrame, root: GlanceModifier, width: Float, f
         openAccount(context, account.id)
     }
     val wideReset = width >= 290f * fontScale.coerceAtLeast(1f)
+    if (theme.glass && !tiny && account != null && account.noData == null) {
+        GlassStrip(frame, root, provider, account, open, width >= 330f * fontScale.coerceAtLeast(1f))
+        return
+    }
     Row(root.padding(horizontal = 8.dp, vertical = padV), verticalAlignment = Alignment.CenterVertically) {
         Row(
             GlanceModifier.defaultWeight().fillMaxHeight().background(ImageProvider(theme.card))
@@ -368,7 +372,7 @@ private fun MiniTile(frame: TQuotaFrame, column: QuotaColumn, modifier: GlanceMo
             val color = if (cell.state != CellState.OK || account.stale) theme.muted else usageColor(theme, cell.usedPercent ?: 0.0)
             Text(shown?.let { "$it%" } ?: "–", maxLines = 1, style = text(color, 16, FontWeight.Bold))
             Spacer(GlanceModifier.width(3.dp))
-            Text(context.getString(kindLabel(cell.kind)), maxLines = 1, style = text(theme.muted, 9, FontWeight.Bold))
+            Text(kindText(context, cell.kind, frame.prefs), maxLines = 1, style = text(theme.muted, 9, FontWeight.Bold))
             return@Row
         }
         when {
@@ -385,7 +389,7 @@ private fun MiniTile(frame: TQuotaFrame, column: QuotaColumn, modifier: GlanceMo
                 val color = if (cell.state != CellState.OK || account.stale) theme.muted else usageColor(theme, cell.usedPercent ?: 0.0)
                 Column(verticalAlignment = Alignment.CenterVertically) {
                     Text(shown?.let { "$it%" } ?: "–", maxLines = 1, style = text(color, 22, FontWeight.Bold))
-                    Text(context.getString(kindLabel(cell.kind)), maxLines = 1, style = text(theme.muted, 9, FontWeight.Bold))
+                    Text(kindText(context, cell.kind, frame.prefs), maxLines = 1, style = text(theme.muted, 9, FontWeight.Bold))
                 }
             }
         }
@@ -398,7 +402,7 @@ private fun MiniLine(frame: TQuotaFrame, cell: QuotaCell, stale: Boolean) {
     val theme = frame.prefs.theme
     val value = shownPercent(cell, frame.mode)?.let { "$it%" } ?: "–"
     val color = if (cell.state != CellState.OK || stale) theme.muted else usageColor(theme, cell.usedPercent ?: 0.0)
-    Text(context.getString(kindLabel(cell.kind)) + " " + value, maxLines = 1, style = text(color, 11, FontWeight.Bold))
+    Text(kindText(context, cell.kind, frame.prefs) + " " + value, maxLines = 1, style = text(color, 11, FontWeight.Bold))
 }
 
 private fun warnColor(theme: WidgetTheme): Color = if (theme.light) Color(0xFFB45309) else Color(0xFFEAB308)

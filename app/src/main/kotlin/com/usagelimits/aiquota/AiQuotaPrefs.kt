@@ -48,12 +48,21 @@ enum class MiniBars(val id: String) {
     }
 }
 
+/** Language of the "5h" / "week" labels: follow the theme (glass looks use English), or always one language. */
+enum class LabelLang(val id: String) {
+    AUTO("auto"), EN("en"), ZH("zh");
+
+    companion object {
+        fun fromId(id: String?): LabelLang = entries.firstOrNull { it.id == id } ?: AUTO
+    }
+}
+
 /** Seconds the rotation offers; 2.5 is the default. */
 val ROTATE_CHOICES_MS = listOf(2_500L, 3_000L, 5_000L, 10_000L)
 const val DEFAULT_ROTATE_MS = 2_500L
 
 data class WidgetPrefs(
-    val theme: WidgetTheme = WidgetTheme.DEFAULT,
+    val theme: WidgetTheme = WidgetTheme.GLASS_CLEAR,
     /** Provider id to the local id of the account shown on that service's card. */
     val primaryByProvider: Map<String, String> = emptyMap(),
     /** Provider ids whose other accounts are unfolded. */
@@ -71,6 +80,7 @@ data class WidgetPrefs(
     val miniIndex: Int = 0,
     val miniPaused: Boolean = false,
     val miniAnchorAt: Long = 0L,
+    val labelLang: LabelLang = LabelLang.AUTO,
 ) {
 
     val labelSp: Int get() = intArrayOf(10, 12, 14)[labelSize.coerceIn(0, 2)]
@@ -137,7 +147,12 @@ class AiQuotaPrefs(private val context: Context) {
         it[MINI_PAUSED] = !(it[MINI_PAUSED] ?: false)
     }
 
-    suspend fun setTheme(theme: WidgetTheme) = edit { it[THEME] = theme.id }
+    suspend fun setTheme(theme: WidgetTheme) = edit {
+        it[THEME] = theme.id
+        it[THEME_CHOSEN] = true
+    }
+
+    suspend fun setLabelLang(value: LabelLang) = edit { it[LABEL_LANG] = value.id }
 
     suspend fun setPrimary(provider: ProviderId, accountId: String) =
         edit { it[primaryKey(provider)] = accountId }
@@ -152,7 +167,8 @@ class AiQuotaPrefs(private val context: Context) {
     }
 
     private fun read(stored: Preferences) = WidgetPrefs(
-        theme = WidgetTheme.fromId(stored[THEME]),
+        // Until a theme is picked on this version, the Apple glass look is the one shown.
+        theme = if (stored[THEME_CHOSEN] == true) WidgetTheme.fromId(stored[THEME]) else WidgetTheme.GLASS_CLEAR,
         primaryByProvider = AiQuotaFeatures.providers.mapNotNull { provider ->
             stored[primaryKey(provider)]?.let { provider.id to it }
         }.toMap(),
@@ -166,12 +182,15 @@ class AiQuotaPrefs(private val context: Context) {
         miniIndex = stored[MINI_INDEX] ?: 0,
         miniPaused = stored[MINI_PAUSED] ?: false,
         miniAnchorAt = stored[MINI_ANCHOR] ?: 0L,
+        labelLang = LabelLang.fromId(stored[LABEL_LANG]),
     )
 
     private fun primaryKey(provider: ProviderId) = stringPreferencesKey("primary_${provider.id}")
 
     private companion object {
         val THEME = stringPreferencesKey("theme")
+        val THEME_CHOSEN = booleanPreferencesKey("theme_chosen_v2")
+        val LABEL_LANG = stringPreferencesKey("label_lang")
         val REFRESH_REQUESTED = longPreferencesKey("refresh_requested_at")
         val LABEL_SIZE = intPreferencesKey("label_size")
         val CLOCK_24 = booleanPreferencesKey("clock_24")

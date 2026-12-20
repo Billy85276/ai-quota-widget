@@ -174,6 +174,19 @@ class TQuotaRenderTest {
         }
     }
 
+    @Test fun `glass one-row widget is one pane with the design layout at every height`() {
+        WidgetTheme.entries.filter { it.glass }.forEach { theme ->
+            listOf(48, 62, 84, 106, 130).forEach { height ->
+                listOf(MiniScope.CLAUDE, MiniScope.ROTATE).forEach { scope ->
+                    MiniBars.entries.forEach { bars ->
+                        render("glass-row-${theme.id}-$height-${scope.id}-${bars.id}", 360, height,
+                            frame(theme, layout = LayoutMode.TILES, miniScope = scope, miniBars = bars))
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun `larger system fonts step down instead of cutting`() {
         RuntimeEnvironment.setFontScale(1.3f)
         listOf(112, 180, 215, 217, 250, 292, 300, 341, 380).forEach { height ->

@@ -90,4 +90,10 @@
     <string name="aiq_sec_5">5 s</string>
     <string name="aiq_sec_10">10 s</string>
     <string name="aiq_rotate_hint2">The widget flips by itself. Tap it for the next service; ❚❚ pauses and ▶ resumes. Home screens keep swipes for themselves, so swiping is not possible on an Android widget.</string>
+    <string name="aiq_theme_glass_group">Apple glass (new)</string>
+    <string name="aiq_theme_colour_group">Colours</string>
+    <string name="aiq_label_lang">Label language</string>
+    <string name="aiq_lang_auto">Follow theme</string>
+    <string name="aiq_lang_en">English (5H / week)</string>
+    <string name="aiq_lang_zh">Chinese (5時 / 週)</string>
 </resources>

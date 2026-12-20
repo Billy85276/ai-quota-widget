@@ -28,6 +28,22 @@
                 android:textSize="10sp"
                 android:textStyle="bold"
                 android:text="❚❚" />
+            <LinearLayout
+                android:id="@+id/aiq_gbox_0"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end|top"
+                android:visibility="gone">
+                <TextView
+                    android:id="@+id/aiq_gpause_0"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:gravity="center"
+                    android:background="@drawable/aiq_chip"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:text="❚❚" />
+            </LinearLayout>
         </FrameLayout>
         <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
             <ImageView android:id="@+id/aiq_face_1" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
@@ -42,6 +58,22 @@
                 android:textSize="10sp"
                 android:textStyle="bold"
                 android:text="❚❚" />
+            <LinearLayout
+                android:id="@+id/aiq_gbox_1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end|top"
+                android:visibility="gone">
+                <TextView
+                    android:id="@+id/aiq_gpause_1"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:gravity="center"
+                    android:background="@drawable/aiq_chip"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:text="❚❚" />
+            </LinearLayout>
         </FrameLayout>
         <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
             <ImageView android:id="@+id/aiq_face_2" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
@@ -56,6 +88,22 @@
                 android:textSize="10sp"
                 android:textStyle="bold"
                 android:text="❚❚" />
+            <LinearLayout
+                android:id="@+id/aiq_gbox_2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end|top"
+                android:visibility="gone">
+                <TextView
+                    android:id="@+id/aiq_gpause_2"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:gravity="center"
+                    android:background="@drawable/aiq_chip"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:text="❚❚" />
+            </LinearLayout>
         </FrameLayout>
     </ViewFlipper>
     <ImageView
@@ -68,4 +116,19 @@
         android:background="@drawable/aiq_chip"
         android:contentDescription="@string/aiq_refresh"
         android:src="@drawable/ic_refresh" />
+    <LinearLayout
+        android:id="@+id/aiq_grefresh_box"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end|top"
+        android:visibility="gone">
+        <ImageView
+            android:id="@+id/aiq_grefresh"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:padding="5dp"
+            android:background="@drawable/aiq_chip"
+            android:contentDescription="@string/aiq_refresh"
+            android:src="@drawable/ic_refresh" />
+    </LinearLayout>
 </FrameLayout>
