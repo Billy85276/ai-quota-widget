@@ -16,8 +16,9 @@ trap 'rm -rf "$WORK"' EXIT
 # The newest successful build whose app sources equal the current commit's.
 APP_PATHS=(app gradle shared third_party build.gradle.kts settings.gradle.kts gradle.properties)
 RUN=""
+RUNSHA=""
 while read -r id sha; do
-  if git diff --quiet "$sha" HEAD -- "${APP_PATHS[@]}" 2>/dev/null; then RUN="$id"; break; fi
+  if git diff --quiet "$sha" HEAD -- "${APP_PATHS[@]}" 2>/dev/null; then RUN="$id"; RUNSHA="$sha"; break; fi
 done < <(gh run list -R "$REPO" --workflow build.yml --branch "${BUILD_BRANCH:-main}" --status success -L 20 \
   --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"')
 git diff --quiet HEAD -- "${APP_PATHS[@]}" || { echo "App 程式有尚未提交的變更；先提交、推送並等打包完成。" >&2; exit 1; }
@@ -28,12 +29,20 @@ SHA="$(sha256sum "$WORK/ai-quota.apk" | cut -d' ' -f1)"
 [ "$SHA" = "$(cat "$WORK/sha256.txt")" ] || { echo "下載的安裝檔雜湊不符" >&2; exit 1; }
 
 cp "$WORK/ai-quota.apk" "$SITE/ai-quota.apk"
-NOTES="$NOTES" BUILD="$WORK/build.json" python -c '
+NOTES="$NOTES" BUILD="$WORK/build.json" RUNSHA="$RUNSHA" REPO="$REPO" python -c '
 import json, os
 build = json.load(open(os.environ["BUILD"], encoding="utf-8"))
 kind = os.environ.get("UPDATE_KIND", "apk")
 assert kind in ("apk", "content"), "UPDATE_KIND 只能是 apk 或 content"
-build.update(apkUrl="ai-quota.apk", notes=os.environ["NOTES"], kind=kind, sizeBytes=os.path.getsize("web/ai-quota.apk"))
+# 更新提示上的「查看改了什麼」連結：上一版發布的 commit → 這一版（沒有上一版紀錄就連到這次 commit）
+repo, new = os.environ["REPO"], os.environ["RUNSHA"]
+try:
+    prev = json.load(open("web/update.json", encoding="utf-8")).get("commit", "")
+except Exception:
+    prev = ""
+base = "https://github.com/" + repo
+change = base + ("/compare/%s...%s" % (prev, new) if prev and prev != new else "/commit/" + new)
+build.update(apkUrl="ai-quota.apk", notes=os.environ["NOTES"], kind=kind, sizeBytes=os.path.getsize("web/ai-quota.apk"), commit=new, changeUrl=change)
 json.dump(build, open("web/update.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 '
 cat "$SITE/update.json"; echo

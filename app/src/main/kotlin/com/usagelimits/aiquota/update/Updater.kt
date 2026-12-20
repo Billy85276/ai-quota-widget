@@ -30,6 +30,8 @@ data class UpdateInfo(
     /** "apk" = 要安裝新的 APK；"content" = 只更新內容、不用重裝（目前所有發行都是 apk）。 */
     val kind: String = "apk",
     val sizeBytes: Long = 0,
+    /** 這次改了什麼的 GitHub 連結（commit 或 compare 頁）；沒有就空字串。 */
+    val changeUrl: String = "",
 ) {
     val needsApk: Boolean get() = kind != "content"
 }
@@ -89,6 +91,8 @@ class Updater(
             notes = json["notes"]?.jsonPrimitive?.content.orEmpty(),
             kind = json["kind"]?.jsonPrimitive?.content?.takeIf { it == "apk" || it == "content" } ?: "apk",
             sizeBytes = json["sizeBytes"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L,
+            // 只收 GitHub 的網址，避免被竄改的清單把人帶去別的網站
+            changeUrl = json["changeUrl"]?.jsonPrimitive?.content?.takeIf { it.startsWith("https://github.com/") }.orEmpty(),
         )
     }
 

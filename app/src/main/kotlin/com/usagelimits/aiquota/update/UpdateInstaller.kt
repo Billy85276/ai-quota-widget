@@ -14,12 +14,13 @@ import java.io.File
 /** What the person chose about updates; kept apart from the quota settings so it survives a reset. */
 object UpdatePrefs {
     private const val FILE = "aiq_update_check"
-    private const val AUTO_INSTALL = "auto_install"
+    // 新鍵名：舊版預設為開，換名後所有人回到預設（關），不會再在解鎖時被 Google 掃描提示打斷
+    private const val AUTO_INSTALL = "auto_install_v2"
     private const val AUTO_TRIED = "auto_tried_version"
 
-    /** On by default: a new build downloads in the background and installs without a tap where Android allows it. */
+    /** Off by default: the background only downloads and notifies; installing happens when the person taps. */
     fun autoInstall(context: Context): Boolean =
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(AUTO_INSTALL, true)
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(AUTO_INSTALL, false)
 
     fun setAutoInstall(context: Context, value: Boolean) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(AUTO_INSTALL, value).apply()

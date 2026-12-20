@@ -128,6 +128,13 @@ fun UpdatePrompt() {
                 Text(updateKindText(info), style = MaterialTheme.typography.titleSmall)
                 if (info.notes.isNotBlank()) Text(info.notes)
                 UpdateStatusText(state)
+                if (info.changeUrl.isNotBlank()) {
+                    TextButton(onClick = {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(info.changeUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }) { Text(stringResource(R.string.aiq_update_view_changes)) }
+                }
             }
         },
         confirmButton = {

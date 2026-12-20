@@ -74,13 +74,23 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
             if (prefs.getLong(KEY_NOTIFIED, 0L) >= info.versionCode) return
             val kind = context.getString(if (info.needsApk) R.string.aiq_update_kind_apk_short else R.string.aiq_update_kind_content)
             val text = kind + "：" + info.notes.ifBlank { context.getString(R.string.aiq_update_notify_body) }
-            if (post(context, context.getString(R.string.aiq_update_notify_title, info.versionName), text, openApp(context))) {
+            val changes = info.changeUrl.takeIf { it.isNotBlank() }?.let { url ->
+                PendingIntent.getActivity(
+                    context, NOTIFICATION_ID + 1,
+                    Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            }
+            if (post(context, context.getString(R.string.aiq_update_notify_title, info.versionName), text, openApp(context), changes)) {
                 prefs.edit().putLong(KEY_NOTIFIED, info.versionCode).apply()
             }
         }
 
-        /** Shows one update notification; false when the person has not allowed notifications. */
-        fun post(context: Context, title: String, text: String, open: PendingIntent): Boolean {
+        /**
+         * Shows one update notification; false when the person has not allowed notifications.
+         * [changes], when given, adds a "see what changed" button that opens the GitHub page.
+         */
+        fun post(context: Context, title: String, text: String, open: PendingIntent, changes: PendingIntent? = null): Boolean {
             if (Build.VERSION.SDK_INT >= 33 &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) return false
@@ -95,6 +105,7 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(open)
                 .setAutoCancel(true)
+                .apply { if (changes != null) addAction(0, context.getString(R.string.aiq_update_view_changes), changes) }
                 .build()
             manager.notify(NOTIFICATION_ID, notification)
             return true
