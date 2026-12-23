@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld("aiqDesktop", {
   getState: () => ipcRenderer.invoke("aiq:getState"),
   set: (settings) => ipcRenderer.invoke("aiq:set", settings),
   act: (name, value) => ipcRenderer.invoke("aiq:act", name, value),
+  file: (op, text) => ipcRenderer.invoke("aiq:file", op, text),
   onState: listen("aiq:state"),
   onFocusVendor: listen("aiq:focus"),
   onStrip: listen("aiq:strip"),

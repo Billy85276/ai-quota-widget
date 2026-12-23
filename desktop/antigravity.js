@@ -452,12 +452,13 @@ function createAntigravity(options = {}) {
     const body = JSON.stringify({ project: record.projectId });
     let firstError = null, authRejection = null, rateLimit = null, emptyHosts = 0;
     const rows = [];
-    for (const url of ep.QUOTA_URLS) {
-      try {
-        const found = parseQuotaRows(parseObject(await call(url, { method: "POST", headers: bearer(record.accessToken), body })));
+    // 幾台主機同時問（一台慢不會拖住其他台）；合併時仍照清單順序，先列的主機優先。
+    const answers = await Promise.allSettled(ep.QUOTA_URLS.map((url) => call(url, { method: "POST", headers: bearer(record.accessToken), body }).then((text) => parseQuotaRows(parseObject(text)))));
+    for (const { status, value: found, reason: error } of answers) {
+      if (status === "fulfilled") {
         rows.push(...found);
         if (!found.length) emptyHosts++;
-      } catch (error) {
+      } else {
         firstError = firstError || error;
         if (error.kind === "limit") rateLimit = rateLimit || error;
         if (error.kind === "auth") authRejection = authRejection || error;

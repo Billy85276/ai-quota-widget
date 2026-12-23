@@ -6,31 +6,44 @@ const { DEFAULTS, STRIPS, CHOICES, SWITCHES, PER_VENDOR, merge, load, rows, segm
 const account = (id, vendor, short, week, extra = {}) => ({ id, vendor, short: { used: short, resetAt: null }, long: { used: week, resetAt: null }, longKind: "week", fetchedAt: 1, ...extra });
 const only = (...on) => ({ claude: on.includes("claude"), codex: on.includes("codex"), antigravity: on.includes("antigravity") });
 
-test("預設：三家都勾、滿版、長條與警戒框都關", () => {
+test("預設：三家都勾、底部每週、警戒框、logo 背景；長條打開顯示 Claude、靠左、塞滿時擠開", () => {
   assert.deepEqual(DEFAULTS.icons, only("claude", "codex", "antigravity"));
-  assert.equal(DEFAULTS.content, "fill");
-  assert.equal(DEFAULTS.strip, "off");
-  assert.equal(DEFAULTS.frame, false);
-  assert.equal(DEFAULTS.stripMix, false);
+  assert.deepEqual([DEFAULTS.content, DEFAULTS.frame, DEFAULTS.iconBg], ["week", true, "logo"]);
+  assert.deepEqual([DEFAULTS.strip, DEFAULTS.stripVendor, DEFAULTS.stripSide, DEFAULTS.stripFull], ["G1", "claude", "left", "squeeze"]);
+  assert.deepEqual([DEFAULTS.stripFrame, DEFAULTS.stripMix, DEFAULTS.stripCycle], [true, false, false]);
 });
 
 test("設定：舊版的檔案直接換成新預設，不認得的值忽略", () => {
   const old = { mode: "focus", logoPosition: "top", logoSize: "small", focusVendor: "codex", dualVendors: ["claude", "codex"] };
   assert.deepEqual(load(old), DEFAULTS);
-  assert.deepEqual(load({ icons: "all", stripStyles: { claude: "G9", x: "G1" }, strip: "G6", frame: "yes", every: 7, evil: 1 }), DEFAULTS);
+  assert.deepEqual(load({ rev: 2, icons: "all", stripStyles: { claude: "G9", x: "G1" }, strip: "G6", frame: "yes", every: 7, floatAt: { x: "a" }, evil: 1 }), DEFAULTS);
   assert.deepEqual(load(null), DEFAULTS);
   assert.deepEqual(load("壞掉的檔案"), DEFAULTS);
 });
 
-test("設定：1.0.12 的圖示數量換成打勾，長條與其他選項照舊", () => {
+test("升級：1.0.14 的設定套用一次新預設，原本開著的款式與靠右照舊；之後自己關掉的不再被打開", () => {
+  const before = { content: "fill", frame: false, logoBg: true, strip: "off", stripSide: "auto", stripFrame: false, stripVendor: "codex" };
+  const after = load(before);
+  assert.deepEqual([after.content, after.frame, after.stripFrame, after.iconBg, after.strip, after.stripSide, after.stripVendor], ["week", true, true, "logo", "G1", "left", "codex"]);
+  assert.deepEqual([load({ strip: "G4", stripSide: "right" }).strip, load({ strip: "G4", stripSide: "right" }).stripSide], ["G4", "right"]);
+  const off = merge(after, { strip: "off", frame: false, content: "fill", iconBg: "plain" });
+  assert.deepEqual(load(JSON.parse(JSON.stringify(off))), off);
+});
+
+test("設定：1.0.12 的圖示數量換成打勾", () => {
   assert.deepEqual(load({ count: "one", focusVendor: "codex" }).icons, only("codex"));
   assert.deepEqual(load({ count: "one", focusVendor: "auto" }).icons, DEFAULTS.icons);
   assert.deepEqual(load({ count: "three", focusVendor: "codex" }).icons, DEFAULTS.icons);
-  const kept = load({ count: "three", content: "week", frame: true, strip: "G4", stripVendor: "codex", stripSide: "left", stripFrame: true });
-  assert.deepEqual([kept.content, kept.frame, kept.strip, kept.stripVendor, kept.stripSide, kept.stripFrame, kept.stripMix], ["week", true, "G4", "codex", "left", true, false]);
   // 新版自己存的檔，再讀回來不變。
-  const mine = merge(DEFAULTS, { icons: only(), strip: "G1", stripMix: true, stripStyles: { claude: "G1", codex: "off", antigravity: "G3" } });
+  const mine = merge(DEFAULTS, { icons: only(), strip: "G1", stripMix: true, stripStyles: { claude: "G1", codex: "off", antigravity: "G3" }, stripSide: "float", floatAt: { x: 10.4, y: -3 } });
+  assert.deepEqual(mine.floatAt, { x: 10, y: -3 });
   assert.deepEqual(load(JSON.parse(JSON.stringify(mine))), mine);
+});
+
+test("匯出的設定不帶這台電腦自己的東西", () => {
+  const { PORTABLE } = require("./display");
+  for (const key of ["primary", "floatAt", "seenVersion", "openedVersion", "installing", "rev"]) assert.ok(!PORTABLE.includes(key), key);
+  for (const key of PORTABLE) assert.ok(key in DEFAULTS, key);
 });
 
 test("設定：每個選項與開關都改得動、改得回來", () => {
@@ -52,7 +65,8 @@ test("圖示：八種打勾組合都存得住，包括全關", () => {
 
 const shape = (settings) => segments(merge(DEFAULTS, settings)).map((s) => `${s.style}:${s.vendors.map((v) => v[0]).join("")}:${s.width}`);
 test("長條一般模式：一款到底", () => {
-  assert.deepEqual(shape({}), []);
+  assert.deepEqual(shape({ strip: "off" }), []);
+  assert.deepEqual(shape({}), ["G1:c:76"]);
   assert.deepEqual(shape({ strip: "G1", stripVendor: "codex" }), ["G1:c:76"]);
   for (const [style, width] of [["G3", 84], ["G4", 168], ["G5", 226]]) assert.deepEqual(shape({ strip: style }), [`${style}:cca:${width}`]);
 });
@@ -102,22 +116,34 @@ test("滑鼠提示：哪一家、用了多少、剩多少、幾點重置、何�
 const W = Object.fromEntries(Object.keys(STRIPS).map((id) => [id, segmentWidth(id, 3)]));
 const probe = { found: true, bar: [0, 1032, 1920, 1080], trayLeft: 1375, gaps: [[0, 652], [1269, 1375]], shown: 48, fullscreen: false };
 
-test("長條位置：放得下就靠系統匣，放不下改到左邊空位", () => {
-  const g1 = placeStrip(probe, W.G1);
-  assert.equal(g1.x + g1.width + 4, 1375);
-  assert.ok(g1.x >= 1269 && g1.y >= 1032 && g1.y + g1.height <= 1080);
-  const g5 = placeStrip(probe, W.G5);
-  assert.ok(g5.x + g5.width <= 652, "左邊空位");
-  assert.ok(placeStrip(probe, W.G1, "left").x < 652);
+test("長條位置：靠左放最左邊放得下的空位，靠右只放系統匣旁，不會自己跳邊", () => {
+  const left = placeStrip(probe, W.G1, "left");
+  assert.equal(left.x, 4);
+  const right = placeStrip(probe, W.G1, "right");
+  assert.equal(right.x + right.width + 4, 1375);
+  assert.ok(right.y >= 1032 && right.y + right.height <= 1080);
+  // 語音輸入多出麥克風圖示、系統匣旁放不下時：靠右回報放不下，而不是搬到左邊。
+  const mic = { ...probe, trayLeft: 1343, gaps: [[0, 652], [1269, 1343]] };
+  assert.equal(placeStrip(mic, W.G1, "right").hide, "noSpace");
+  assert.equal(placeStrip(mic, W.G1, "left").x, 4);
+  assert.ok(placeStrip(probe, W.G5, "right").hide);
 });
 
 test("長條位置：永遠不蓋到按鈕或系統匣", () => {
-  for (const scale of [1, 1.1, 1.25, 1.5, 2]) for (const variant of Object.keys(STRIPS)) for (const side of ["auto", "right", "left"]) {
+  for (const scale of [1, 1.1, 1.25, 1.5, 2]) for (const variant of Object.keys(STRIPS)) for (const side of ["right", "left"]) {
     const scaled = { ...probe, bar: [0, 1080 - 48 * scale, 1920, 1080], shown: 48 * scale };
     const spot = placeStrip(scaled, W[variant], side, scale);
     if (spot.hide) continue;
     assert.ok(probe.gaps.some(([a, b]) => spot.x >= a && spot.x + spot.width <= b), `${variant} ${side} ${scale}`);
   }
+});
+
+test("懸浮：預設在左下角，拖出螢幕外會拉回來", () => {
+  const { floatSpot } = require("./display");
+  const area = { x: 0, y: 0, width: 1920, height: 1032 };
+  assert.deepEqual(floatSpot(null, 76, area), { x: 8, y: 988, width: 76, height: 36 });
+  assert.deepEqual(floatSpot({ x: 500, y: 200 }, 76, area), { x: 500, y: 200, width: 76, height: 36 });
+  assert.deepEqual(floatSpot({ x: 5000, y: -900 }, 76, area), { x: 1844, y: 0, width: 76, height: 36 });
 });
 
 test("長條：放不下、全螢幕、自動隱藏、直式工作列、讀不到時都收起來並說明原因", () => {
@@ -137,10 +163,11 @@ test("塞滿時：蓋住、浮在上方與擠開的位置", () => {
   const full = { found: true, bar: [0, 1032, 1920, 1080], trayLeft: 1200, gaps: [], shown: 48, fullscreen: false };
   assert.deepEqual(forceStrip(full, 84, "cover"), { x: 1112, y: 1038, width: 84, height: 36 });
   assert.equal(forceStrip(full, 84, "float").y, 992, "整條都在工作列上方");
+  assert.equal(forceStrip(full, 84, "float", 1, "left").x, 4, "靠左就浮在左邊");
   const box = (x) => ({ x, y: 1032, width: 32, height: 48 });
   assert.deepEqual(slotSpot([box(1294), box(1230), box(1262)], full, 84), { x: 1236, y: 1038, width: 84, height: 36 }, "順序無關，置中");
   assert.deepEqual(slotSpot([box(1230), box(1262)], full, 84), { short: 20 });
   assert.equal(slotSpot([box(1230), box(1230), box(1230)], full, 84), null, "被收進「^」");
   assert.equal(slotSpot([box(1230), box(1262), box(1326)], full, 84), null, "中間夾了別的圖示");
-  assert.deepEqual([DEFAULTS.stripFull, DEFAULTS.logoBg, merge(DEFAULTS, { stripFull: "x" }).stripFull], ["squeeze", true, "squeeze"]);
+  assert.equal(merge(DEFAULTS, { stripFull: "x" }).stripFull, "squeeze");
 });

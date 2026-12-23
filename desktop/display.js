@@ -7,24 +7,30 @@ const STRIPS = { G1: { one: 76 }, G2: { one: 118 }, G3: { base: 84, per: 0 }, G4
 const STRIP_HEIGHT = 36;
 const CHOICES = {
   content: ["fill", "week"], // 左到右進度滿版／底部加每週
+  iconBg: ["plain", "brand", "logo"], // 圖示背景：空背景／品牌底色／品牌 logo
   strip: ["off", ...Object.keys(STRIPS)],
   stripVendor: VENDORS, // 單家長條顯示哪一家
-  stripSide: ["auto", "right", "left"],
+  stripSide: ["left", "right", "float"], // 工作列最左邊的空位／系統匣旁／懸浮在螢幕上（可拖動）
   stripFull: ["squeeze", "cover", "float", "hide"], // 工作列塞滿時：把按鈕擠開／蓋在按鈕上／浮在工作列上方／收起來
   percent: ["used", "left"],
   clock: ["24", "12"],
   every: [5, 15, 30, 60],
 };
 // stripMix＝進階：每家各選款式；g1Week＝G1 在每週快滿時改成 5 小時與每週一起顯示。
-const SWITCHES = ["logoBg", "fillBg", "weekBg", "frame", "stripBg", "stripFrame", "stripMix", "g1Week"];
+// stripCycle＝點長條上的品牌圖換下一家（預設關，免得想看的那家被點掉）。
+const SWITCHES = ["frame", "stripBg", "stripFrame", "stripMix", "g1Week", "stripCycle"];
 // 每家各一個值的設定：icons＝系統匣要不要這顆；stripStyles＝進階模式下各家用哪一款（空字串＝還沒選過）。
 const PER_VENDOR = { icons: [true, false], stripStyles: ["", "off", ...Object.keys(STRIPS)] };
 const each = (value) => Object.fromEntries(VENDORS.map((v) => [v, value]));
+// rev＝預設值的版本。舊設定檔沒有它：讀進來時把新的預設套用一次（load）。
 const DEFAULTS = {
-  icons: each(true), content: "fill", logoBg: true, fillBg: true, weekBg: false, frame: false,
-  strip: "off", stripVendor: "claude", stripSide: "auto", stripFull: "squeeze", stripBg: false, stripFrame: false, stripMix: false, stripStyles: each(""), g1Week: true,
-  percent: "used", clock: "24", every: 5, primary: {}, seenVersion: "", openedVersion: "", installing: "",
+  rev: 2,
+  icons: each(true), content: "week", iconBg: "logo", frame: true,
+  strip: "G1", stripVendor: "claude", stripSide: "left", stripFull: "squeeze", stripBg: false, stripFrame: true, stripMix: false, stripStyles: each(""), g1Week: true, stripCycle: false,
+  floatAt: null, percent: "used", clock: "24", every: 5, primary: {}, seenVersion: "", openedVersion: "", installing: "",
 };
+// 可以複製、匯出到另一台電腦的顯示設定。懸浮位置、主帳號與版本紀錄是這台電腦自己的，不帶走。
+const PORTABLE = ["icons", ...Object.keys(CHOICES), ...SWITCHES, "stripStyles"];
 
 /** 把一份設定裡合法的欄位併進目前設定；不認得的一律忽略（舊版的長條、雙排等選項就這樣淘汰）。 */
 function merge(current, next) {
@@ -41,6 +47,9 @@ function merge(current, next) {
     out.primary = {};
     for (const vendor of VENDORS) if (typeof next.primary[vendor] === "string") out.primary[vendor] = next.primary[vendor].slice(0, 80);
   }
+  const at = next.floatAt;
+  if (at === null) out.floatAt = null;
+  else if (at && Number.isFinite(at.x) && Number.isFinite(at.y)) out.floatAt = { x: Math.round(at.x), y: Math.round(at.y) };
   // 第一次打開進階：從目前的樣子開始，不會突然變成別的。
   if (out.stripMix && VENDORS.every((v) => !out.stripStyles[v])) {
     const style = STRIPS[out.strip] ? out.strip : "G3";
@@ -52,7 +61,10 @@ function merge(current, next) {
 /** 讀設定檔。1.0.12 的「只留一顆」換成只勾那一家；「最吃緊的」沒有固定是哪一家，換成三家都勾。 */
 function load(saved) {
   const icons = !saved?.icons && saved?.count === "one" && VENDORS.includes(saved.focusVendor) ? Object.fromEntries(VENDORS.map((v) => [v, v === saved.focusVendor])) : saved?.icons;
-  return merge(DEFAULTS, saved && typeof saved === "object" ? { ...saved, icons } : null);
+  if (!saved || typeof saved !== "object") return merge(DEFAULTS, null);
+  // 1.0.15 的新預設：底部每週、警戒框、logo 背景、長條打開並靠左（原本開著的款式與靠右照舊）。只套用這一次。
+  const upgrade = saved.rev >= 2 ? {} : { content: "week", frame: true, iconBg: "logo", stripFrame: true, strip: STRIPS[saved.strip] ? saved.strip : "G1", stripSide: saved.stripSide === "right" ? "right" : "left" };
+  return merge(DEFAULTS, { ...saved, icons, ...upgrade });
 }
 
 const segmentWidth = (style, count) => STRIPS[style].one || Math.round(STRIPS[style].base + STRIPS[style].per * count);
@@ -107,9 +119,10 @@ function tooltip(row, { clock = "24" } = {}, now = Date.now()) {
 
 /**
  * 長條放在哪個空位。probe 是偵測程式回報的內容（實體像素）；need＝長條寬度；scale＝螢幕縮放。
+ * side：left＝最左邊放得下的空位；right＝只放系統匣旁。選哪邊就待在哪邊，空位不夠不會自己跳到另一邊。
  * 回傳 { x, y, width, height }（實體像素）或 { hide: 原因, room }。
  */
-function placeStrip(probe, need, side = "auto", scale = 1) {
+function placeStrip(probe, need, side = "left", scale = 1) {
   if (!need) return { hide: "empty" };
   if (!probe?.found) return { hide: "noTaskbar" };
   const [left, top, right, bottom] = probe.bar;
@@ -120,18 +133,25 @@ function placeStrip(probe, need, side = "auto", scale = 1) {
   const width = Math.round(need * scale), height = Math.round(STRIP_HEIGHT * scale);
   const margin = Math.round(4 * scale);
   const size = ([a, b]) => b - a;
-  const byTray = probe.gaps.filter((g) => g[1] === probe.trayLeft), others = probe.gaps.filter((g) => g[1] !== probe.trayLeft);
-  // 自動：先放系統匣旁邊；放不下就用其他空位裡最寬的（置中的工作列，左半邊通常是空的）。
-  const wanted = side === "right" ? byTray : side === "left" ? others : [...byTray, ...others.sort((a, b) => size(b) - size(a))];
+  const wanted = side === "right" ? probe.gaps.filter((g) => g[1] === probe.trayLeft) : probe.gaps.slice().sort((a, b) => a[0] - b[0]);
   const gap = wanted.find((g) => size(g) >= width + margin * 2);
   if (!gap) return { hide: "noSpace", room: Math.max(0, Math.round((Math.max(0, ...wanted.map(size)) - margin * 2) / scale)), need };
-  return { x: gap[1] === probe.trayLeft ? gap[1] - margin - width : gap[0] + margin, y: Math.round((top + bottom - height) / 2), width, height };
+  return { x: side === "right" ? gap[1] - margin - width : gap[0] + margin, y: Math.round((top + bottom - height) / 2), width, height };
 }
 
-/** 塞滿時的另外兩種放法：蓋在系統匣左邊的按鈕上，或浮在工作列正上方。 */
-function forceStrip(probe, need, how, scale = 1) {
-  const [, top, , bottom] = probe.bar, margin = Math.round(4 * scale), width = Math.round(need * scale), height = Math.round(STRIP_HEIGHT * scale);
-  return { x: Math.max(probe.bar[0], probe.trayLeft - margin - width), y: how === "float" ? top - height - margin : Math.round((top + bottom - height) / 2), width, height };
+/** 塞滿時的另外兩種放法：蓋在按鈕上，或浮在工作列正上方；左右跟著「位置」走。 */
+function forceStrip(probe, need, how, scale = 1, side = "right") {
+  const [barLeft, top, , bottom] = probe.bar, margin = Math.round(4 * scale), width = Math.round(need * scale), height = Math.round(STRIP_HEIGHT * scale);
+  return { x: side === "left" ? barLeft + margin : Math.max(barLeft, probe.trayLeft - margin - width), y: how === "float" ? top - height - margin : Math.round((top + bottom - height) / 2), width, height };
+}
+
+/**
+ * 懸浮模式（邏輯像素）：放在使用者拖到的地方，沒拖過就在工作區左下角。永遠拉回螢幕裡面，才不會跑到看不見的地方。
+ * area＝那個螢幕的工作區 { x, y, width, height }。
+ */
+function floatSpot(at, need, area) {
+  const width = need, height = STRIP_HEIGHT, clamp = (v, lo, hi) => Math.round(Math.max(lo, Math.min(v, hi)));
+  return { x: clamp(at ? at.x : area.x + 8, area.x, area.x + area.width - width), y: clamp(at ? at.y : area.y + area.height - height - 8, area.y, area.y + area.height - height), width, height };
 }
 
 /**
@@ -150,4 +170,4 @@ function slotSpot(boxes, probe, need, scale = 1) {
   return { x: left + Math.round((room - width) / 2), y: Math.round((probe.bar[1] + probe.bar[3] - height) / 2), width, height };
 }
 
-module.exports = { forceStrip, slotSpot, STRIPS, STRIP_HEIGHT, CHOICES, SWITCHES, PER_VENDOR, DEFAULTS, merge, load, rows, segments, segmentWidth, stripWidth, clockText, tooltip, placeStrip };
+module.exports = { floatSpot, forceStrip, slotSpot, PORTABLE, STRIPS, STRIP_HEIGHT, CHOICES, SWITCHES, PER_VENDOR, DEFAULTS, merge, load, rows, segments, segmentWidth, stripWidth, clockText, tooltip, placeStrip };

@@ -2,8 +2,8 @@
 // 品牌色只用在小圖、色柱與底色；額度警戒色只用在進度條與高危數字。
 "use strict";
 const STRIP_STYLES = {
-  G1: { width: 76, name: "單家大字", short: "大字", hint: "一家：5 小時大字＋每週進度條；點小圖換下一家" },
-  G2: { width: 118, name: "單家雙數值", short: "雙數值", hint: "一家：5 小時與每週各一條；點小圖換下一家" },
+  G1: { width: 76, name: "單家大字", short: "大字", hint: "一家：5 小時大字＋每週進度條" },
+  G2: { width: 118, name: "單家雙數值", short: "雙數值", hint: "一家：5 小時與每週各一條" },
   G3: { width: 84, name: "三家直疊", short: "直疊", hint: "三家：5 小時數字＋每週進度條" },
   G4: { width: 168, name: "三家橫排", short: "橫排", hint: "三家：小圖＋5 小時大字＋每週進度條" },
   G5: { width: 226, name: "三家完整", short: "完整", hint: "三家：5 小時與每週都有進度條和數字" },
@@ -76,17 +76,38 @@ const stripHtml = (() => {
   };
 })();
 
-// 長條視窗本身：資料由主程式送來；左鍵開面板（點哪一家就標哪一家）、一家一塊時點小圖換下一家、右鍵開選單。
+// 長條視窗本身：資料由主程式送來；左鍵開面板（點哪一家就標哪一家）、右鍵開選單。
+// 打開「點圖示換下一家」時，一家一塊的款式點小圖換家；懸浮模式可以按住拖到別的地方。
 if (window.aiqDesktop && document.documentElement.classList.contains("strip-window")) {
   const box = document.getElementById("strip");
-  let cycles = false;
+  let cycles = false, floating = false, from = null, dragged = false;
   window.aiqDesktop.onStrip(({ rows, settings, segments }) => {
-    cycles = !settings.stripMix && (settings.strip === "G1" || settings.strip === "G2");
+    cycles = settings.stripCycle && !settings.stripMix && (settings.strip === "G1" || settings.strip === "G2");
+    floating = settings.stripSide === "float";
+    box.classList.toggle("cycles", cycles);
+    box.classList.toggle("floating", floating);
     box.innerHTML = segments.length ? stripHtml(segments, rows, settings) : "";
   });
+  box.addEventListener("pointerdown", (event) => {
+    dragged = false;
+    if (!floating || event.button !== 0) return;
+    from = { x: event.screenX, y: event.screenY };
+    box.setPointerCapture(event.pointerId);
+  });
+  box.addEventListener("pointermove", (event) => {
+    if (!from || dragged || Math.hypot(event.screenX - from.x, event.screenY - from.y) < 4) return;
+    dragged = true;
+    window.aiqDesktop.strip("dragStart");
+  });
+  const drop = () => { if (dragged && from) window.aiqDesktop.strip("dragEnd"); from = null; };
+  box.addEventListener("pointerup", drop);
+  box.addEventListener("pointercancel", drop);
   box.addEventListener("click", (event) => {
-    if (cycles && event.target.closest("[data-cycle]")) window.aiqDesktop.strip("cycle");
-    else window.aiqDesktop.strip("panel", event.target.closest("[data-v]")?.dataset.v || "");
+    if (dragged) return;
+    // 拖動用的指標擷取會讓 click 的目標變成外框，改用游標下的元素判斷點到哪裡。
+    const hit = document.elementFromPoint(event.clientX, event.clientY) || event.target;
+    if (cycles && hit.closest("[data-cycle]")) window.aiqDesktop.strip("cycle");
+    else window.aiqDesktop.strip("panel", hit.closest("[data-v]")?.dataset.v || "");
   });
   box.addEventListener("contextmenu", (event) => { event.preventDefault(); window.aiqDesktop.strip("menu"); });
 }

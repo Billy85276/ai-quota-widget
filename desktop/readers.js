@@ -113,20 +113,28 @@ function parseClaudeUsage(text) {
   return { short, long };
 }
 
+// 登入狀態（帳號、方案）只在登入檔有變動時重問，平常直接查用量，少等一次指令啟動。
+const knownWho = new Map();
 async function readClaudeOnce(dir) {
   const exe = findExe("claude");
   const env = cleanEnv(dir ? { CLAUDE_CONFIG_DIR: dir } : {});
   const ask = (args) => run(exe, args, env, { patient: true });
-  const status = await ask(["auth", "status"]);
-  let who = {};
-  try { who = JSON.parse(status.out); } catch { /* 舊版輸出非 JSON */ }
-  if (who.loggedIn === false) throw Object.assign(loginError("Claude"), { detail: "claude auth status 回報未登入" });
-  let reply = await ask(["-p", "/usage", "--output-format", "json", "--no-session-persistence"]);
+  const key = dir || "", stamp = loginStamp(dir), cached = knownWho.get(key);
+  let who = cached?.stamp === stamp ? cached.who : null;
+  if (!who) {
+    const status = await ask(["auth", "status"]);
+    who = {};
+    try { who = JSON.parse(status.out); } catch { /* 舊版輸出非 JSON */ }
+    if (who.loggedIn === false) throw Object.assign(loginError("Claude"), { detail: "claude auth status 回報未登入" });
+    if (who.loggedIn) knownWho.set(key, { stamp: loginStamp(dir), who });
+  }
+  // 查用量用不到連接器，不載入它們啟動比較快；舊版不認得參數就退回最基本的寫法。
+  let reply = await ask(["-p", "/usage", "--output-format", "json", "--no-session-persistence", "--strict-mcp-config"]);
   if (reply.code !== 0 && /unknown option/i.test(reply.err)) reply = await ask(["-p", "/usage", "--output-format", "json"]);
   let text = "";
-  try { text = JSON.parse(reply.out).result; } catch { throw new Error("Claude CLI 沒有回傳用量：" + (reply.err || reply.out).slice(0, 120)); }
+  try { text = JSON.parse(reply.out).result; } catch { knownWho.delete(key); throw new Error("Claude CLI 沒有回傳用量：" + (reply.err || reply.out).slice(0, 120)); }
   try { return { name: "Claude", plan: title(who.subscriptionType), email: mask(who.email), longKind: "week", pools: [], ...parseClaudeUsage(text) }; }
-  catch (error) { throw Object.assign(error, { detail: `結束代碼 ${reply.code}：${String(text || reply.err).slice(0, 200)}` }); }
+  catch (error) { knownWho.delete(key); throw Object.assign(error, { detail: `結束代碼 ${reply.code}：${String(text || reply.err).slice(0, 200)}` }); }
 }
 
 const readClaude = (dir, onRetry) => retryLogin(() => readClaudeOnce(dir), onRetry);
@@ -135,7 +143,7 @@ function readCodex(dir) {
   const exe = findExe("codex");
   return new Promise((resolve, reject) => {
     const child = start(exe, ["app-server"], cleanEnv(dir ? { CODEX_HOME: dir } : {}));
-    let buffer = "", limits = null, email = "";
+    let buffer = "", limits = null, email = null; // 帳號和額度同時問，兩個都回來才算完成
     const finish = (error) => {
       clearTimeout(timer);
       killTree(child);
@@ -158,13 +166,13 @@ function readCodex(dir) {
         let message;
         try { message = JSON.parse(buffer.slice(0, end)); } catch { message = {}; }
         buffer = buffer.slice(end + 1);
-        if (message.id === 1) { send({ method: "initialized" }); send({ id: 2, method: "account/read", params: {} }); }
-        if (message.id === 2) { email = message.result?.account?.email || ""; send({ id: 3, method: "account/rateLimits/read" }); }
+        if (message.id === 1) { send({ method: "initialized" }); send({ id: 2, method: "account/read", params: {} }); send({ id: 3, method: "account/rateLimits/read" }); }
+        if (message.id === 2) email = message.result?.account?.email || "";
         if (message.id === 3) {
           if (message.error) return finish(/auth/i.test(message.error.message) ? Object.assign(loginError("Codex"), { detail: message.error.message }) : new Error(message.error.message));
           limits = message.result.rateLimits;
-          finish();
         }
+        if (limits && email !== null) return finish();
       }
     });
     send({ id: 1, method: "initialize", params: { clientInfo: { name: "ai-quota", title: "AI 額度", version: "1.0.0" } } });

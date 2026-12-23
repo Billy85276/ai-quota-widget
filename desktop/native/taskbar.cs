@@ -34,6 +34,13 @@ static class Program
     [DllImport("user32")] static extern bool SetProcessDPIAware();
     [DllImport("user32")] static extern int GetSystemMetrics(int index);
 
+    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+    [DllImport("user32")] static extern IntPtr WindowFromPoint(POINT p);
+    [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
+    [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint process);
+    [DllImport("user32")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32")] static extern bool ShowWindowAsync(IntPtr h, int command);
+
     const uint GW_HWNDPREV = 3, NOSIZE = 1, NOMOVE = 2, NOACTIVATE = 0x10, NOOWNERZORDER = 0x200, ASYNC = 0x4000;
     // 桌面本身、工作列與系統的切換畫面也會蓋滿整個螢幕，不算「全螢幕程式」。
     static readonly string[] Shell = { "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "ForegroundStaging", "Windows.UI.Core.CoreWindow" };
@@ -92,13 +99,25 @@ static class Program
         return "[" + string.Join(",", gaps) + "]";
     }
 
-    // 點過工作列後，工作列會跑到長條上面；發現時把長條放回最上層（不搶焦點）。
-    static void KeepAbove(IntPtr strip, IntPtr bar)
+    static void Raise(IntPtr strip) { SetWindowPos(strip, new IntPtr(-1), 0, 0, 0, 0, NOSIZE | NOMOVE | NOACTIVATE | NOOWNERZORDER | ASYNC); }
+
+    // 長條被蓋住時放回最上層（不搶焦點）：點過工作列、回到桌面，或別的視窗壓上來都算。
+    // 懸浮時長條不在工作列上，只比工作列的上下層不夠，所以每秒再看一次正中央是不是別的程式的視窗。
+    static void KeepAbove(IntPtr strip, IntPtr bar, int tick)
     {
         if (strip == IntPtr.Zero || !IsWindow(strip) || !IsWindowVisible(strip)) return;
+        if (IsIconic(strip)) { ShowWindowAsync(strip, 4); return; } // 4＝還原但不搶焦點
         int steps = 0;
         for (IntPtr h = GetWindow(strip, GW_HWNDPREV); h != IntPtr.Zero && steps < 2000; h = GetWindow(h, GW_HWNDPREV), steps++)
-            if (h == bar) { SetWindowPos(strip, new IntPtr(-1), 0, 0, 0, 0, NOSIZE | NOMOVE | NOACTIVATE | NOOWNERZORDER | ASYNC); return; }
+            if (h == bar) { Raise(strip); return; }
+        RECT r;
+        if (tick % 5 != 0 || !GetWindowRect(strip, out r)) return;
+        IntPtr hit = WindowFromPoint(new POINT { X = (r.L + r.R) / 2, Y = (r.T + r.B) / 2 });
+        if (hit == IntPtr.Zero || GetAncestor(hit, 2) == strip) return;
+        uint mine, other;
+        GetWindowThreadProcessId(strip, out mine);
+        GetWindowThreadProcessId(hit, out other);
+        if (mine != other) Raise(strip); // 自己的面板蓋在上面是正常的
     }
 
     // Windows 11 會把新圖示先收進「^」；是否固定顯示記在這裡，每顆圖示一筆。只動路徑等於自己程式的那幾筆。
@@ -147,6 +166,7 @@ static class Program
         }
         string last = "";
         string gaps = "null";
+        int measuredAt = int.MinValue;
         for (int tick = 0; ; tick++)
         {
             string line;
@@ -158,13 +178,14 @@ static class Program
                 IntPtr tray = FindWindowEx(bar, IntPtr.Zero, "TrayNotifyWnd", null);
                 int trayLeft = tray != IntPtr.Zero && GetWindowRect(tray, out t) && t.R > t.L ? t.L : b.R;
                 // 按鈕位置每 2 秒量一次就夠；其他（全螢幕、上下層）每 0.2 秒看一次。
-                if (tick % 10 == 0) gaps = b.R - b.L > b.B - b.T ? Gaps(bar, b.L, trayLeft) : "null";
+                // 系統匣一變寬或變窄（多了麥克風、輸入法圖示）就馬上重量，空位才不會和系統匣的位置對不起來。
+                if (tick % 10 == 0 || trayLeft != measuredAt) { gaps = b.R - b.L > b.B - b.T ? Gaps(bar, b.L, trayLeft) : "null"; measuredAt = trayLeft; }
                 var info = new MONITORINFO(); info.Size = Marshal.SizeOf(typeof(MONITORINFO));
                 GetMonitorInfo(MonitorFromWindow(bar, 2), ref info);
                 int shown = Math.Min(b.B, info.Monitor.B) - Math.Max(b.T, info.Monitor.T);
                 line = string.Format("{{\"found\":true,\"bar\":[{0},{1},{2},{3}],\"trayLeft\":{4},\"gaps\":{5},\"shown\":{6},\"fullscreen\":{7}}}",
                     b.L, b.T, b.R, b.B, trayLeft, gaps, shown, Fullscreen(bar) ? "true" : "false");
-                KeepAbove(strip, bar);
+                KeepAbove(strip, bar, tick);
             }
             if (line != last) { Console.Out.WriteLine(line); Console.Out.Flush(); last = line; }
             if (once) return;

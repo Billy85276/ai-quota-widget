@@ -21,7 +21,7 @@ let win = null, service = null, quitting = false, pinned = false, hiddenAt = 0, 
 // ---------- 顯示設定（系統匣、長條、面板共用），存在使用者資料夾 ----------
 const settingsFile = () => path.join(app.getPath("userData"), "tray-settings.json");
 let settings = { ...display.DEFAULTS };
-let lastData = null, pins = { supported: false, total: 0, hidden: 0 }, news = null, updateInfo = { text: "", ready: "", loading: false, busy: false, failed: "" };
+let lastData = null, pins = { supported: false, total: 0, hidden: 0 }, news = null, updateInfo = { text: "", ready: "", loading: false, busy: false, failed: "", next: null, wanted: false };
 function loadSettings() { try { settings = display.load(JSON.parse(fs.readFileSync(settingsFile(), "utf8"))); } catch { /* 第一次執行還沒有這個檔 */ } }
 function saveSettings() { try { fs.writeFileSync(settingsFile(), JSON.stringify(settings)); } catch (error) { logError("settings", error); } }
 
@@ -33,6 +33,7 @@ const trays = createTrays({
   onCreated: () => setTimeout(() => refreshPins("inherit"), 4000),
 });
 const strip = createStrip({ url: `http://127.0.0.1:${PORT}/strip.html`, preload: path.join(__dirname, "preload.js"), onStatus: () => pushState(), onClick: () => togglePanel("", strip.bounds()), onMenu: () => menu(),
+  onMoved: (at) => { settings = display.merge(settings, { floatAt: at }); saveSettings(); },
   // 有些 Windows 版本每顆圖示各記一筆：原本就固定顯示的話，佔位圖示也要跟著固定才擠得開。
   onSlots: () => { for (const ms of [700, 4000]) setTimeout(() => refreshPins("inherit"), ms); }, log: (...text) => diag.log(...text) });
 
@@ -51,7 +52,7 @@ async function refreshPins(action = "icons") {
 
 // 面板要的全部狀態。圖示預覽就是真正放進系統匣的那幾張圖。
 const state = () => ({
-  settings, segments: display.segments(settings), version: app.getVersion(), news, pins, strip: strip.status(), update: updateInfo, autoStart: autoStart(),
+  settings, portable: display.PORTABLE, segments: display.segments(settings), version: app.getVersion(), news, notes: readNews()?.items || [], pins, strip: strip.status(), update: updateInfo, autoStart: autoStart(),
   icons: trayRows().map((row) => ({ vendor: row.vendor, url: `data:image/png;base64,${trayIcon.png(16, row, iconOptions(settings)).toString("base64")}` })),
 });
 function pushState() { if (win && !win.webContents.isLoading()) win.webContents.send("aiq:state", state()); }
@@ -60,7 +61,8 @@ const ACTIONS = {
   pinIcons: () => refreshPins("pin"),
   autoStart: (on) => app.setLoginItemSettings({ openAtLogin: Boolean(on), args: ["--hidden"] }),
   checkUpdate: () => checkUpdate(false, true),
-  installUpdate: () => installUpdate(),
+  // 還在下載就先記下來，下載好直接安裝。
+  installUpdate: () => (updateInfo.ready ? installUpdate() : updateInfo.next && setUpdate(updateInfo.text, { busy: updateInfo.busy, loading: updateInfo.loading, wanted: true })),
   retryUpdate: () => { updateInfo.failed = ""; updateInfo.ready ? installUpdate() : checkUpdate(false, true); },
   openInstaller: () => shell.openExternal(`${SITE}/desktop/AI-Quota-Setup.exe`),
   restart: () => restart("從面板按重新啟動"),
@@ -71,11 +73,36 @@ ipcMain.handle("aiq:getState", (event) => { if (!fromPanel(event)) return null; 
 ipcMain.handle("aiq:set", (event, next) => {
   if (!fromPanel(event)) return null;
   const every = settings.every;
-  settings = display.merge(settings, { ...next, seenVersion: undefined, openedVersion: undefined, installing: undefined });
+  settings = display.merge(settings, { ...next, rev: undefined, floatAt: undefined, seenVersion: undefined, openedVersion: undefined, installing: undefined });
   saveSettings();
   if (settings.every !== every) schedule();
   refreshWidgets();
   return state();
+});
+// 設定匯出／匯入的存檔、開檔視窗。開著的時候面板不能因為失焦而收起。
+let choosing = false;
+ipcMain.handle("aiq:file", async (event, op, text) => {
+  if (!fromPanel(event)) return null;
+  choosing = true;
+  const filters = [{ name: "AI 額度設定", extensions: ["json"] }];
+  try {
+    if (op === "save" && typeof text === "string") {
+      const { filePath } = await dialog.showSaveDialog(win, { title: "匯出設定", defaultPath: path.join(app.getPath("documents"), "AI額度設定.json"), filters });
+      if (!filePath) return { done: false };
+      fs.writeFileSync(filePath, text);
+      return { done: true };
+    }
+    if (op === "open") {
+      const { filePaths } = await dialog.showOpenDialog(win, { title: "匯入設定", properties: ["openFile"], filters });
+      if (!filePaths?.[0]) return { done: false };
+      if (fs.statSync(filePaths[0]).size > 100e3) return { done: false, error: "這個檔案太大，不像設定檔" };
+      return { done: true, text: fs.readFileSync(filePaths[0], "utf8") };
+    }
+    return null;
+  } catch (error) {
+    logError("file", error);
+    return { done: false, error: error.message };
+  } finally { choosing = false; win?.show(); }
 });
 ipcMain.handle("aiq:act", async (event, name, value) => {
   if (!fromPanel(event) || !Object.hasOwn(ACTIONS, name)) return null;
@@ -84,7 +111,8 @@ ipcMain.handle("aiq:act", async (event, name, value) => {
 });
 ipcMain.on("aiq:stripAct", (event, action, vendor) => {
   if (!strip.owns(event.sender)) return;
-  if (action === "cycle" && !settings.stripMix) {
+  if (action === "dragStart" || action === "dragEnd") strip.drag(action === "dragStart");
+  else if (action === "cycle" && settings.stripCycle && !settings.stripMix) {
     const next = (trayIcon.VENDORS.indexOf(settings.stripVendor) + 1) % trayIcon.VENDORS.length;
     settings = display.merge(settings, { stripVendor: trayIcon.VENDORS[next] });
     saveSettings();
@@ -122,7 +150,7 @@ function fitHeight(wanted) {
   if (!win || !Number.isFinite(wanted)) return;
   const bounds = win.getBounds();
   const area = screen.getDisplayMatching(bounds).workArea;
-  const height = Math.max(160, Math.min(Math.round(wanted), area.height - 20));
+  const height = Math.min(Math.max(520, Math.round(wanted)), area.height - 20);
   if (height === bounds.height) return;
   const y = Math.max(area.y + 10, Math.min(bounds.y + bounds.height - height, area.y + area.height - height - 10));
   win.setBounds({ x: bounds.x, y, width: WIDTH, height });
@@ -136,12 +164,12 @@ function openPanel(vendor = "", anchor) {
   if (Date.now() - checkedAt > 10 * 60e3) checkUpdate(false);
   if (!win) {
     win = new BrowserWindow({
-      width: WIDTH, height: 360, show: false, title: "AI 額度", icon: asset("icon.ico"),
+      width: WIDTH, height: Math.min(640, screen.getPrimaryDisplay().workArea.height - 20), show: false, title: "AI 額度", icon: asset("icon.ico"),
       frame: false, transparent: true, resizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true,
       webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     // 點到別的地方就收起（按了圖釘則留著）。
-    win.on("blur", () => { if (!pinned && !process.env.AIQ_CAPTURE) { hiddenAt = Date.now(); win.hide(); } });
+    win.on("blur", () => { if (!pinned && !choosing && !process.env.AIQ_CAPTURE) { hiddenAt = Date.now(); win.hide(); } });
     win.loadURL(POPUP);
     // 關閉或最小化＝收進系統匣；要結束用匣圖示的「結束」。
     win.on("close", (event) => { if (!quitting) { event.preventDefault(); win.hide(); } });
@@ -209,7 +237,9 @@ function installUpdate() {
   quitting = true;
   require("electron-updater").autoUpdater.quitAndInstall();
 }
-function setUpdate(text, more = {}) { updateInfo = { text, ready: "", loading: false, busy: false, failed: updateInfo.failed, ...more }; pushState(); }
+function setUpdate(text, more = {}) { updateInfo = { text, ready: "", loading: false, busy: false, failed: updateInfo.failed, next: updateInfo.next, wanted: updateInfo.wanted, ...more }; pushState(); }
+// 版本資訊檔裡的更新說明（每行一條）：下載或安裝之前就能先看。
+const noteLines = (text) => String(typeof text === "string" ? text : "").replace(/<[^>]+>/g, "").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#")).map((l) => l.replace(/^-\s*/, ""));
 // 檢查或下載一直沒有動靜就放棄這一次並說清楚，不能永遠停在「檢查中」「下載中」。
 function watchStall(ms, text, cancel) { clearTimeout(stall); stall = setTimeout(() => { diag.log("更新停住", text); cancel?.(); setUpdate(text); }, ms); }
 function checkUpdate(dialogs, asked = dialogs) {
@@ -217,6 +247,7 @@ function checkUpdate(dialogs, asked = dialogs) {
   if (updateInfo.busy) return dialogs && dialog.showMessageBox({ message: updateInfo.text });
   if (updateInfo.ready && !asked) return;
   const { autoUpdater } = require("electron-updater");
+  autoUpdater.autoInstallOnAppQuit = false; // 只有按了安裝才換版本
   let token = null;
   checkedAt = Date.now();
   autoUpdater.removeAllListeners();
@@ -224,14 +255,15 @@ function checkUpdate(dialogs, asked = dialogs) {
   watchStall(60e3, "檢查更新沒有回應，稍後會再試");
   const settle = (text, more) => { clearTimeout(stall); setUpdate(text, more); };
   const loading = (text) => { setUpdate(text, { busy: true, loading: true }); watchStall(180e3, "下載停住了，稍後會自動再試", () => token?.cancel()); };
-  autoUpdater.on("update-not-available", () => { settle(`已是最新版本（${display.clockText(Date.now(), settings.clock)} 檢查）`, { failed: "" }); if (dialogs) dialog.showMessageBox({ message: `已是最新版本（${app.getVersion()}）` }); });
-  autoUpdater.on("update-available", (info) => { loading(`找到新版本 ${info.version}，下載中…`); if (dialogs) dialog.showMessageBox({ message: `找到新版本 ${info.version}`, detail: "正在下載，下載好會再跳出通知。" }); });
+  autoUpdater.on("update-not-available", () => { settle(`已是最新版本（${display.clockText(Date.now(), settings.clock)} 檢查）`, { failed: "", next: null, wanted: false }); if (dialogs) dialog.showMessageBox({ message: `已是最新版本（${app.getVersion()}）` }); });
+  autoUpdater.on("update-available", (info) => { updateInfo.next = { version: info.version, notes: noteLines(info.releaseNotes) }; loading(`找到新版本 ${info.version}，下載中…`); if (dialogs) dialog.showMessageBox({ message: `找到新版本 ${info.version}`, detail: "正在下載，下載好會再跳出通知。" }); });
   autoUpdater.on("download-progress", (p) => loading(`正在下載新版本 ${Math.round(p.percent)}%`));
   autoUpdater.on("error", (error) => { diag.log("檢查更新失敗", error.message); settle("檢查更新失敗，稍後會再試"); if (dialogs) dialog.showMessageBox({ type: "warning", message: "檢查更新失敗", detail: error.message }); });
   autoUpdater.on("update-downloaded", async (info) => {
     diag.log("新版本已下載", info.version);
     settle(`${info.version} 已下載，按「立即更新」就會換上`, { ready: info.version });
-    const detail = typeof info.releaseNotes === "string" ? info.releaseNotes.replace(/<[^>]+>/g, "").trim().slice(0, 900) : "";
+    if (updateInfo.wanted) return installUpdate();
+    const detail = noteLines(info.releaseNotes).map((l) => `• ${l}`).join("\n").slice(0, 900);
     const answer = await dialog.showMessageBox({ message: `AI 額度 ${info.version} 已下載`, detail, buttons: ["立即更新", "稍後"], defaultId: 0, cancelId: 1 });
     if (answer.response === 0) installUpdate();
   });

@@ -18,6 +18,7 @@ button.on, button.primary { background: #2563eb; border-color: #2563eb; color: #
 .ib.spin svg { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+#inner { display: flex; flex-direction: column; gap: 9px; }
 #cards { display: flex; flex-direction: column; gap: 9px; }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; align-items: start; }
 .card { background: var(--w-card-bg); border: 1px solid var(--w-card-border); border-radius: 16px; padding: 10px 11px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -112,7 +113,10 @@ html.popup, html.popup body { background: transparent; overflow: hidden; }
 html.popup body { padding: 0; }
 html.popup .page { max-width: none; }
 html.popup .stage { display: block; }
-html.popup #shell { max-width: none; box-shadow: none; max-height: 100vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--w-pill-border) transparent; }
+/* 面板高度固定：上面的按鈕與下面的分頁不動，只有中間捲動。 */
+html.popup #shell { max-width: none; box-shadow: none; height: 100vh; overflow: hidden; }
+html.popup #body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--w-pill-border) transparent; scrollbar-gutter: stable; margin-right: -7px; padding-right: 1px; }
+html.popup .head, html.popup #tabbar { flex: none; }
 html.popup .head { -webkit-app-region: drag; }
 html.popup .head button { -webkit-app-region: no-drag; }
 html.popup .full-only { display: none; }
@@ -219,9 +223,18 @@ html.desktop #settingsPanel .sgroup, #settingsPanel .sgroup:last-child { border-
 .tray-preview img { width: 32px; height: 32px; image-rendering: pixelated; }
 .tray-preview figure { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 56px; color: #e2e8f0; }
 .tray-preview span { margin-left: auto; text-align: right; line-height: 1.4; }
-.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--w-card-border); padding-bottom: 9px; }
-.tabs button { flex: 1 1 auto; padding: 5px 6px; font-size: 12.5px; white-space: nowrap; background: transparent; border-color: transparent; }
-.tabs button.on { background: #2563eb; border-color: #2563eb; }
+/* 底部導覽列：貼齊面板底部、換一層底色與分隔線，一眼看得出是切換頁面用的 */
+.tabs { display: flex; gap: 3px; margin: 0 -12px -12px; padding: 7px 8px 9px; border-radius: 0 0 21px 21px; border-top: 1px solid var(--w-pill-border); background: color-mix(in srgb, var(--w-ink) 11%, var(--w-base)); box-shadow: 0 -8px 16px -6px rgba(0,0,0,.35); }
+.tabs button { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 4px; font-size: 11px; line-height: 1.3; white-space: nowrap; border-radius: 12px; background: transparent; border-color: transparent; color: var(--w-muted); }
+.tabs button.on { background: #2563eb; border-color: #2563eb; color: #fff; }
+.tabs svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ver { font-size: 10.5px; color: var(--w-muted); margin-left: -2px; }
+/* 更新區塊 */
+.up-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.up-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.up-foot > button { margin-left: auto; }
+.up-foot small { font-size: 11px; color: var(--w-muted); }
+.notes { list-style: disc; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; line-height: 1.5; }
 .tip { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; border: 1px solid #3b82f6; border-radius: 10px; padding: 7px 10px; }
 .tip button { flex: none; }
 .tip .seg { flex: none; flex-wrap: nowrap; }
@@ -242,8 +255,6 @@ html.desktop #settingsPanel .sgroup, #settingsPanel .sgroup:last-child { border-
 .mix .pick small { display: block; font-size: 9.5px; font-weight: 500; opacity: .75; }
 .strips .strip-pick small { color: #94a3b8; margin-left: 6px; font-size: 10.5px; }
 .strips .strip-pick.on { border-color: #3b82f6; box-shadow: 0 0 0 1px #3b82f6; background: #202424; }
-#news h3 { font-size: 13.5px; }
-#news ul { list-style: disc; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; line-height: 1.5; }
 
 /* ---------- Apple 玻璃主題（液態晶透／經典冰霜／暗夜曜石／極光折射） ---------- */
 .glass #shell { background: var(--w-bg), var(--w-base); }
@@ -260,3 +271,17 @@ html.desktop #settingsPanel .sgroup, #settingsPanel .sgroup:last-child { border-
 .glass .bar.none .pct { display: none; }
 .glass .bar .rs { grid-column: 3; }
 .glass .pbar .track { height: 13px; box-shadow: inset 0 1.5px 3px rgba(0,0,0,.16), inset 0 -.5px .8px rgba(255,255,255,.35); }
+
+/* 下拉選單（收合時只佔一行，點開才列出選項） */
+select { font: inherit; font-size: 12.5px; color: var(--w-ink); background: var(--w-pill-bg); border: 1px solid var(--w-pill-border); border-radius: 999px; padding: 4px 8px 4px 11px; cursor: pointer; color-scheme: inherit; max-width: 100%; }
+select option { background: var(--w-base); color: var(--w-ink); }
+.row.pick-row { flex-wrap: nowrap; }
+/* 滑動選擇：底色塊滑到選中的那一格 */
+.slide { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--w-track); border-radius: 999px; padding: 3px; }
+.slide i { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n)); border-radius: 999px; background: #2563eb; transform: translateX(calc(var(--i) * 100%)); transition: transform .18s ease; }
+.slide button { position: relative; background: none; border: 0; padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+.slide button.on { background: none; color: #fff; }
+.place { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
+.sub-title { font-size: 11.5px; font-weight: 800; color: var(--w-muted); border-top: 1px solid var(--w-card-border); padding-top: 9px; }
+.pbar.bare { grid-template-columns: 40px minmax(0, 1fr) 62px; }
+.paste { width: 100%; min-height: 110px; font: 11.5px/1.4 ui-monospace, Consolas, monospace; background: transparent; color: inherit; border: 1px solid var(--w-pill-border); border-radius: 10px; padding: 8px 10px; resize: vertical; }

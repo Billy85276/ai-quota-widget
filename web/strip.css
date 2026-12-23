@@ -12,6 +12,9 @@
 .g-row { display: flex; align-items: center; line-height: 1; }
 html.strip-window, html.strip-window body { margin: 0; padding: 0; background: #161a1e; overflow: hidden; }
 html.strip-window #strip { display: flex; cursor: pointer; }
+html.strip-window #strip.floating { cursor: move; touch-action: none; }
+html.strip-window #strip.cycles [data-cycle] { cursor: pointer; }
+html.strip-window img { -webkit-user-drag: none; }
 /* 螢幕縮放不是整數時視窗會多 1 像素，讓長條直接填滿視窗。 */
 html.strip-window .g-widget { width: calc(100vw - 1px) !important; height: 100vh; } /* 少 1 像素：縮放取整時右邊框才不會被切掉 */
 html.strip-window .g-widget:active { transform: scale(.97); }

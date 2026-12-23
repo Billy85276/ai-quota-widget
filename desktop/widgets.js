@@ -4,12 +4,12 @@ const path = require("path");
 const { spawn, execFile } = require("child_process");
 const { BrowserWindow, Tray, nativeImage, screen } = require("electron");
 const trayIcon = require("./trayicon");
-const { placeStrip, forceStrip, slotSpot, segments, stripWidth, tooltip } = require("./display");
+const { floatSpot, placeStrip, forceStrip, slotSpot, segments, stripWidth, tooltip } = require("./display");
 
 // 偵測程式不能從壓縮檔裡執行，打包時放在旁邊的 app.asar.unpacked。
 const HELPER = path.join(__dirname, "native", "taskbar.exe").replace(/app\.asar(?=[\\/])/, "app.asar.unpacked");
 
-const iconOptions = (s) => ({ content: s.content, logoBg: s.logoBg, brandBg: s.content === "week" ? s.weekBg : s.fillBg, frame: s.frame, percent: s.percent });
+const iconOptions = (s) => ({ content: s.content, logoBg: s.iconBg === "logo", brandBg: s.iconBg === "brand", frame: s.frame, percent: s.percent });
 
 /** 系統匣圖示。建立的順序固定，Windows 才記得每一顆的位置與是否固定顯示。 */
 function createTrays({ fallback, onClick, onMenu, onError, onCreated }) {
@@ -71,32 +71,45 @@ function createSlots({ onClick, onMenu, onCreated }) {
 }
 
 /** 工作列長條：貼在工作列空位上的小視窗。Windows 11 沒有開放把東西放進工作列，所以是蓋在上面、隨空位移動。 */
-function createStrip({ url, preload, onStatus, onClick, onMenu, onSlots, log }) {
+function createStrip({ url, preload, onStatus, onClick, onMenu, onSlots, onMoved, log }) {
   const slots = createSlots({ onClick, onMenu, onCreated: onSlots });
-  let fullSince = 0, slotsAt = 0, rebuiltAt = 0, timer = 0;
+  let fullSince = 0, roomySince = 0, slotsAt = 0, rebuiltAt = 0, tightSince = 0, timer = 0;
+  let squeezed = null, shownAt = null, dragTimer = 0, lastLog = "";
   // 整組重放：新加的圖示都排在最左邊，全部重放才會相連（中間可能已經插進別的程式的圖示）。
   const putSlots = (count) => { slots.resize(0); slots.resize(count); slotsAt = Date.now(); };
   const later = (ms) => { clearTimeout(timer); timer = setTimeout(place, ms); timer.unref?.(); };
+  const dropSlots = () => { slots.resize(0); squeezed = null; fullSince = 0; roomySince = 0; };
+
   // 工作列塞滿時要放哪裡。佔位圖示只在真的不夠時才放，而且連續 1.2 秒都不夠才動，免得開關視窗時一直跳。
   function whenFull(noSpace, need, scale) {
-    const how = wanted.stripFull, now = Date.now();
+    const how = wanted.stripFull, side = wanted.stripSide, now = Date.now();
     if (how === "hide") return noSpace;
-    if (how !== "squeeze") return { ...forceStrip(probe, need, how, scale), via: how };
+    if (how !== "squeeze") return { ...forceStrip(probe, need, how, scale, side), via: how };
     fullSince ||= now;
+    // 等的這段時間不收掉也不搬動：原本看得到就停在原地，免得閃一下或左右跳。
+    const meanwhile = () => {
+      if (!win.isVisible()) return noSpace;
+      if (shownAt?.width === Math.round(need * scale)) return { ...shownAt };
+      return { ...forceStrip(probe, need, "cover", scale, side), via: "cover" };
+    };
     if (!slots.count()) {
-      if (now - fullSince < 1200) { later(1300 - (now - fullSince)); return noSpace; }
-      putSlots(Math.max(2, Math.ceil(need / 29)));
+      if (now - fullSince < 1200) { later(1300 - (now - fullSince)); return meanwhile(); }
+      putSlots(Math.max(2, Math.ceil(need / 32)));
       later(400);
-      return noSpace;
+      return meanwhile();
     }
     const spot = slotSpot(slots.boxes(), probe, need, scale);
-    if (spot?.short && slots.count() < 14 && now - slotsAt > 800) putSlots(slots.count() + Math.max(1, Math.ceil(spot.short / (32 * scale))));
-    else if (!spot && now - slotsAt > 1500 && now - rebuiltAt > 60000) { putSlots(slots.count()); rebuiltAt = now; }
-    if (spot && !spot.short) return { ...spot, via: "squeeze" };
+    // 佔位圖示有上限：不夠就最多補到這個數，不會一直加（一直加會讓長條慢慢往左挪）。
+    const most = Math.ceil(need / 24) + 1;
+    if (spot?.short && slots.count() < most && now - slotsAt > 800) putSlots(Math.min(most, slots.count() + Math.max(1, Math.ceil(spot.short / (32 * scale)))));
+    else if (!spot && now - slotsAt > 3000 && now - rebuiltAt > 60000) { putSlots(slots.count()); rebuiltAt = now; }
+    if (spot && !spot.short) { squeezed = { ...spot, at: now }; return { ...spot, via: "squeeze" }; }
     later(500);
-    // 等 Windows 排好；3 秒還不行（圖示被收進「^」或被拖開）就先蓋在按鈕上。
-    return now - slotsAt < 3000 ? noSpace : { ...forceStrip(probe, need, "cover", scale), via: "blocked" };
+    // 一時量不到（系統匣正在變動）就先留在原位。
+    if (squeezed && now - squeezed.at < 4000 && squeezed.width === Math.round(need * scale)) { const { at, ...keep } = squeezed; return { ...keep, via: "squeeze" }; }
+    return now - slotsAt < 3000 ? meanwhile() : { ...forceStrip(probe, need, "cover", scale, "right"), via: "blocked" };
   }
+
   let win = null, helper = null, probe = null, wanted = null, parts = [], spotNow = "", ready = false, payload = null, status = { hide: "off" }, restarts = 0;
 
   function report(next) {
@@ -104,23 +117,72 @@ function createStrip({ url, preload, onStatus, onClick, onMenu, onSlots, log }) 
     status = next;
     onStatus(status);
   }
+  function show(rect, info) {
+    if (JSON.stringify(rect) !== spotNow) { spotNow = JSON.stringify(rect); win.setBounds(rect); }
+    if (!ready) return; // 內容還沒畫好，先不要出現空殼
+    if (!win.isVisible()) { win.showInactive(); win.setAlwaysOnTop(true, "screen-saver"); }
+    report(info);
+  }
+  function hide(info) { win.hide(); report(info); }
+  // 故障記錄有開才會寫：長條為什麼移動。
+  function trace(text) { if (text !== lastLog) { lastLog = text; log("長條位置", text); } }
+
   function place() {
-    if (!win || !wanted) return;
-    const scale = screen.getPrimaryDisplay().scaleFactor;
+    if (!win || !wanted || dragTimer) return;
     const need = stripWidth(parts);
-    let spot = placeStrip(probe, need, wanted.stripSide, scale);
-    if (wanted.stripFull !== "squeeze" && slots.count()) slots.resize(0);
-    // 已經擠開時，要多出 40 像素才把佔位圖示收掉，避免一收又不夠。
-    const roomy = !spot.hide && (!slots.count() || !placeStrip(probe, need + 40, wanted.stripSide, scale).hide);
-    if (roomy) { fullSince = 0; slots.resize(0); }
-    else if (!spot.hide || spot.hide === "noSpace") spot = whenFull({ hide: "noSpace", need, room: spot.room || 0 }, need, scale);
+    if (wanted.stripSide === "float") {
+      if (slots.count()) dropSlots();
+      shownAt = null;
+      if (!need) return hide({ hide: "empty" });
+      if (probe?.fullscreen) return hide({ hide: "fullscreen" });
+      const area = (wanted.floatAt ? screen.getDisplayNearestPoint(wanted.floatAt) : screen.getPrimaryDisplay()).workArea;
+      return show(floatSpot(wanted.floatAt, need, area), { shown: true, via: "floating" });
+    }
+    const scale = screen.getPrimaryDisplay().scaleFactor, side = wanted.stripSide, now = Date.now();
+    let spot = placeStrip(probe, need, side, scale);
+    if (wanted.stripFull !== "squeeze" && slots.count()) dropSlots();
+    if (slots.count()) {
+      // 已經擠開時：空位要多出 40 像素、而且持續 5 秒，才把佔位圖示收掉，避免一收又不夠、來回跳。
+      const roomy = !spot.hide && !placeStrip(probe, need + 40, side, scale).hide;
+      roomySince = roomy ? roomySince || now : 0;
+      if (roomy && now - roomySince >= 5000) dropSlots();
+      else if (spot.hide === "noSpace" || !spot.hide) spot = whenFull({ hide: "noSpace", need, room: spot.room || 0 }, need, scale);
+    } else if (spot.hide === "noSpace") {
+      // 靠右時系統匣暫時變寬（例如語音輸入時的麥克風圖示）：只差一點就貼著系統匣跟著挪，半分鐘內不去擠按鈕。
+      const slightly = side === "right" && win.isVisible() && need - spot.room <= 40;
+      tightSince = slightly ? tightSince || now : 0;
+      if (slightly && now - tightSince < 30000) { spot = forceStrip(probe, need, "cover", scale, side); later(30100 - (now - tightSince)); }
+      else spot = whenFull(spot, need, scale);
+    } else { fullSince = 0; tightSince = 0; }
+    shownAt = spot.hide ? null : { ...spot };
     const via = spot.via;
     delete spot.via;
-    if (spot.hide) { win.hide(); return report(probe ? spot : { hide: "starting" }); }
-    if (JSON.stringify(spot) !== spotNow) { spotNow = JSON.stringify(spot); win.setBounds(screen.screenToDipRect(null, spot)); }
-    if (!ready) return; // 內容還沒畫好，先不要出現空殼
-    if (!win.isVisible()) win.showInactive();
-    report(via ? { shown: true, via } : { shown: true });
+    if (spot.hide) { trace(`收起來（${spot.hide}）`); return hide(probe ? spot : { hide: "starting" }); }
+    trace(`${via || side} x=${spot.x} 寬=${spot.width} 系統匣左緣=${probe.trayLeft} 佔位=${slots.count()}`);
+    show(screen.screenToDipRect(null, spot), via ? { shown: true, via } : { shown: true });
+  }
+
+  /** 懸浮模式拖動：主程式照游標位置搬視窗，放開後記住位置。 */
+  function drag(start) {
+    if (start) {
+      if (!win || wanted?.stripSide !== "float" || dragTimer) return;
+      const from = screen.getCursorScreenPoint(), box = win.getBounds(), width = box.width, height = box.height, began = Date.now();
+      dragTimer = setInterval(() => {
+        const at = screen.getCursorScreenPoint();
+        if (!win || Date.now() - began > 30000) return drag(false);
+        win.setBounds({ x: box.x + at.x - from.x, y: box.y + at.y - from.y, width, height });
+      }, 16);
+      return;
+    }
+    if (!dragTimer) return;
+    clearInterval(dragTimer);
+    dragTimer = 0;
+    if (!win) return;
+    const { x, y } = win.getBounds();
+    spotNow = "";
+    wanted = { ...wanted, floatAt: { x, y } };
+    onMoved({ x, y });
+    place();
   }
   function startHelper() {
     const handle = win.getNativeWindowHandle();
@@ -164,8 +226,10 @@ function createStrip({ url, preload, onStatus, onClick, onMenu, onSlots, log }) 
   }
   function close() {
     clearTimeout(timer);
-    slots.resize(0);
-    fullSince = 0;
+    clearInterval(dragTimer);
+    dragTimer = 0;
+    shownAt = null;
+    dropSlots();
     const child = helper;
     helper = null; probe = null; restarts = 0;
     child?.stdin.end(); // 關掉標準輸入，它就自己結束
@@ -191,6 +255,7 @@ function createStrip({ url, preload, onStatus, onClick, onMenu, onSlots, log }) 
     status: () => status,
     window: () => win,
     slots,
+    drag,
     close,
   };
 }
