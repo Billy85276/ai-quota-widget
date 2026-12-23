@@ -6,9 +6,10 @@
       { "key": "Referrer-Policy", "value": "no-referrer" },
       { "key": "X-Content-Type-Options", "value": "nosniff" }
     ] },
-    { "source": "/(index.html|guide.html|guide.css|app.js|backend.js|themes.js|app.css)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+    { "source": "/(index.html|guide.html|guide.css|app.js|backend.js|themes.js|app.css|strip.html|strip.js|strip.css)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
     { "source": "/update.json", "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }] },
     { "source": "/desktop/latest.yml", "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }] },
+    { "source": "/desktop/AI-Quota-Setup.exe", "headers": [{ "key": "Content-Disposition", "value": "attachment; filename=\"AI-Quota-Setup.exe\"; filename*=UTF-8''AI%E9%A1%8D%E5%BA%A6-%E5%AE%89%E8%A3%9D%E6%AA%94.exe" }] },
     { "source": "/ai-quota.apk", "headers": [
       { "key": "Cache-Control", "value": "no-cache, must-revalidate" },
       { "key": "Content-Type", "value": "application/vnd.android.package-archive" }

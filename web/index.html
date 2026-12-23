@@ -9,6 +9,7 @@
 <link rel="icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="strip.css">
 </head>
 <body>
 <div class="page">
@@ -30,6 +31,7 @@
   </header>
   <p class="warn demo-bar" id="demoBar" hidden>示範資料，數字是假的。關掉上方開關可登入自己的帳號。</p>
   <section class="drawer" id="themeMenu" hidden></section>
+  <section class="drawer" id="news" hidden></section>
   <p class="warn" id="notice" hidden></p>
   <div id="cards"></div>
   <section class="drawer" id="accountsPanel" hidden></section>
@@ -49,9 +51,10 @@
   </div>
   <div class="choice">
     <h3>💻 Windows 電腦</h3>
-    <p class="lead">常駐右下角系統匣，圖示顏色直接看出誰快用完</p>
+    <p class="lead">右下角三顆圖示，一家一顆，直接看數字</p>
     <ul class="points">
-      <li>下載一個 .exe，<b>點兩下</b>就安裝並啟動，不需要管理員權限</li>
+      <li>下載<b>安裝檔</b>點兩下就裝好，不需要管理員權限</li>
+      <li>裝好後平常點開始功能表的「<b>AI 額度</b>」，安裝檔可以刪掉</li>
       <li>Claude、Codex 沿用電腦上官方指令工具的登入，要先裝好並登入過</li>
       <li class="warn">第一次開啟若出現 SmartScreen：按「其他資訊」→「仍要執行」</li>
     </ul>
@@ -83,6 +86,7 @@
 <input type="file" id="file" accept="application/json" hidden>
 <dialog id="dialog"></dialog>
 <script src="themes.js"></script>
+<script src="strip.js"></script>
 <script src="backend.js"></script>
 <script src="app.js"></script>
 </body>

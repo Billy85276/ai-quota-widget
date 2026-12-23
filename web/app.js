@@ -13,7 +13,11 @@ const el = (id) => document.getElementById(id);
 const zhPool = (label) => String(label ?? "").replace(/\bmodels?\b/gi, "模型").replace(/\s+and\s+/gi, " 與 ").replace(/\s+/g, " ").trim();
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 // ---------- 版面名稱與偏好 ----------
-// 設定分兩組：4×2／4×3 小工具（layout：三格並排／上一下二）、4×1 小工具（miniVendor、miniBars、rotateSec）。
+// 電腦版（桌面面板與本機頁面）只有電腦自己的版面與設定；手機小工具的兩組只在公開網站上當預覽。
+const PC = backend.kind === "local";
+const PC_LAYOUT_NAMES = { rows: "一家一張（最清楚）", tiles: "三格並排（較矮）" };
+const PC_TABS = { panel: "面板", tray: "系統匣圖示", strip: "工作列長條", app: "程式" };
+// 手機小工具的設定分兩組：4×2／4×3 小工具（layout：三格並排／上一下二）、4×1 小工具（miniVendor、miniBars、rotateSec）。
 // view 決定頁面上預覽哪一組："std"＝4×2／4×3、"mini"＝4×1 一排。
 const LAYOUT_NAMES = { tiles: "三格並排", classic: "上一下二（舊）" };
 const MINI_VENDOR_NAMES = { all: "三家並排", lines: "三行文字（舊版樣式）", rotate: "輪播", claude: "Claude", codex: "Codex", antigravity: "Antigravity" };
@@ -24,12 +28,15 @@ const NUMERIC_PREFS = ["every", "rotateSec"];
 // 動到哪一組的選項，頁面就跟著預覽那一組。
 const PREF_VIEW = { layout: "std", miniVendor: "mini", miniBars: "mini", rotateSec: "mini" };
 const savedPrefs = store.get("prefs", {});
-const prefs = { layout: "tiles", view: "std", miniVendor: "all", miniBars: "both", rotateSec: DEFAULT_ROTATE_SEC, miniPaused: false, theme: 5, mode: "已用", every: 5, clock: "24", primary: {}, open: {}, ...(savedPrefs && typeof savedPrefs === "object" ? savedPrefs : {}) };
+const prefs = { pcLayout: "rows", pcTab: "panel", stripStyle: "G3", layout: "tiles", view: "std", miniVendor: "all", miniBars: "both", rotateSec: DEFAULT_ROTATE_SEC, miniPaused: false, theme: 5, mode: "已用", every: 5, clock: "24", primary: {}, open: {}, ...(savedPrefs && typeof savedPrefs === "object" ? savedPrefs : {}) };
 // 舊資料相容：舊版把「一排」存成 layout="mini"，現在視為標準版面 tiles ＋ 預覽 4×1 一排；缺的或不認得的值一律回預設。
 if (prefs.layout === "mini") prefs.view = "mini";
 const known = (names, key) => Object.prototype.hasOwnProperty.call(names, key);
 if (!known(LAYOUT_NAMES, prefs.layout)) prefs.layout = "tiles";
 if (prefs.view !== "mini") prefs.view = "std";
+if (!known(PC_LAYOUT_NAMES, prefs.pcLayout)) prefs.pcLayout = "rows";
+if (!known(PC_TABS, prefs.pcTab)) prefs.pcTab = "panel";
+if (!known(STRIP_STYLES, prefs.stripStyle)) prefs.stripStyle = "G3";
 if (!known(MINI_VENDOR_NAMES, prefs.miniVendor)) prefs.miniVendor = "all";
 if (!known(MINI_BAR_NAMES, prefs.miniBars)) prefs.miniBars = "both";
 prefs.rotateSec = ROTATE_SECS.includes(Number(prefs.rotateSec)) ? Number(prefs.rotateSec) : DEFAULT_ROTATE_SEC;
@@ -37,8 +44,8 @@ if (!prefs.primary || typeof prefs.primary !== "object") prefs.primary = {};
 if (!prefs.open || typeof prefs.open !== "object") prefs.open = {};
 const savePrefs = () => store.set("prefs", prefs);
 const desktop = window.aiqDesktop || null;
-let trayCfg = null; // 桌面版的系統匣圖示設定（只有桌面版面板才有）
-if (desktop?.getTray) desktop.getTray().then((cfg) => { trayCfg = cfg; renderPanels(); }).catch(() => {});
+let pc = null; // 主程式送來的狀態：系統匣與長條設定、圖示預覽、更新狀況（只有桌面版面板才有）
+let hot = ""; // 從哪一家的圖示點進來，那張卡就標出來
 let accounts = [];
 let quota = { accounts: [], updatedAt: null };
 let busy = false;
@@ -72,7 +79,8 @@ const clock = (at) => {
   const time = prefs.clock === "12" ? `${d.getHours() % 12 || 12}:${pad(d.getMinutes())}${d.getHours() < 12 ? "am" : "pm"}` : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   return d.toDateString() === now.toDateString() ? time : `${d.getMonth() + 1}/${d.getDate()} ${time}`;
 };
-const color = (u) => (u >= 95 ? "#ef4444" : u >= 80 ? "#f97316" : u >= 60 ? "#eab308" : "#10b981");
+// 電腦版與系統匣圖示、工作列長條同一套分級（90% 起紅色）；手機預覽照手機 App 的分級（95%）。
+const color = (u) => (u >= (PC ? 90 : 95) ? "#ef4444" : u >= 80 ? "#f97316" : u >= 60 ? "#eab308" : PC ? "#22c55e" : "#10b981");
 const isDue = (c, row) => c.resetAt && c.resetAt <= Date.now() && (row.fetchedAt || 0) < c.resetAt;
 const planBadge = (a) => (a.plan ? `<span class="plan">${esc(a.plan)}</span>` : "");
 
@@ -147,6 +155,33 @@ const loginRow = (vendor) => {
   return { msg: viaDesktop ? "需要桌面版" : "尚未登入", btn: viaDesktop ? "連接桌面版" : "登入" };
 };
 
+// ---------- 電腦版：一家一張卡，直接寫出名稱、還剩多少、幾點重置、什麼時候更新的 ----------
+function countdown(at) {
+  const minutes = Math.max(1, Math.round((at - Date.now()) / 60e3)), h = Math.floor(minutes / 60);
+  return h >= 24 ? `${Math.floor(h / 24)} 天 ${h % 24} 小時` : h ? `${h} 小時 ${minutes % 60} 分` : `${minutes} 分鐘`;
+}
+function pcBar(label, c, row) {
+  const s = stat(c, row), due = isDue(c, row);
+  const reset = due ? "已到重置時間<small>等下次更新</small>" : c.resetAt > Date.now() ? `${clock(c.resetAt)} 重置<small>還有 ${countdown(c.resetAt)}</small>` : "";
+  const width = s.u === null ? 0 : parseInt(s.text, 10);
+  return `<div class="pbar${s.u === null ? " none" : ""}"><span class="pl">${label}</span><span class="track"><span class="fill" style="width:${width}%;background:${color(s.u ?? 0)}"></span></span><span class="pp"><small>${s.u === null ? "" : prefs.mode === "已用" ? "已用" : "剩"}</small>${s.text}</span><span class="pr">${reset}</span></div>`;
+}
+const pcBars = (pool, row) => pcBar("5 小時", pool.short, row) + pcBar(pool.longKind === "month" ? "每月" : "每週", pool.long, row);
+function pcCard(vendor) {
+  const meta = VENDORS[vendor], list = rowsFor(vendor), main = list[0], mark = hot === vendor ? " hot" : "";
+  const head = (a, right) => `<div class="who">${getVendorIconSVG(meta.icon, 25)}<div class="id"><div class="title">${meta.label}${a ? planBadge(a) : ""}</div>${a?.email ? `<div class="mail" title="${esc(a.email)}">${esc(a.email)}</div>` : ""}</div>${right}</div>`;
+  if (!main) return `<div class="card pc${mark}">${head(null, "")}<div class="err">尚未登入</div><button class="login" data-add="${vendor}">登入</button></div>`;
+  const w = worst(main), long = main.longKind === "month" ? "每月" : "每週";
+  const remain = w.u === null ? "" : `<div class="remain"><b style="color:${color(w.u)}">${100 - Math.round(w.u)}%</b><small>還剩（${w.label === "5h" ? "5 小時" : long}）</small></div>`;
+  const extras = list.slice(1).map((a) => ({ label: a.email || meta.label, plan: planBadge(a), row: a, pool: a, id: a.id })).concat((main.pools || []).map((p) => ({ label: zhPool(p.label), plan: "", row: main, pool: p })));
+  const open = prefs.open[vendor];
+  const chip = extras.length ? `<button class="more" data-open="${vendor}">${open ? "收合" : `另外 ${extras.length} 組`}</button>` : "";
+  const subs = open ? extras.map((x) => `<div class="sub"${x.id ? ` data-primary="${vendor}:${x.id}" title="點一下設為主帳號"` : ""}><div class="item"><span class="mail">${esc(x.label)}</span>${x.plan}</div>${pcBars(x.pool, x.row)}${x.row.error && x.id ? `<div class="err">${esc(x.row.error)}</div>${fixButtons(vendor, x.row)}` : ""}</div>`).join("") : "";
+  const nothing = empty(main, main) && !main.error ? `<div class="err">${main.fetchedAt ? "官方沒有回報用量" : "讀取中…"}</div>` : "";
+  const when = main.fetchedAt ? `${main.error ? "上次讀到" : "更新於"} ${clock(main.fetchedAt)}` : "";
+  return `<div class="card pc${mark}">${head(main, remain)}${pcBars(main, main)}${nothing}${main.error ? `<div class="err">${esc(main.error)}</div>` : ""}${fixButtons(vendor, main)}<div class="foot"><span class="rs">${when}</span>${chip}</div>${subs}</div>`;
+}
+
 function tile(vendor) {
   const meta = VENDORS[vendor], list = rowsFor(vendor), main = list[0];
   if (!main) {
@@ -159,7 +194,8 @@ function tile(vendor) {
   const nothing = empty(main, main) && !main.error ? `<div class="err">${main.fetchedAt ? "官方沒有回報用量" : "尚未連線"}</div>` : "";
   return `<div class="tile">${tileHead(meta, main)}${bigNum(w)}${bar("5h", main.short, main)}${bar(longLabel(main), main.long, main)}${nothing}${main.error ? `<div class="err">${esc(main.error)}</div>` : ""}${loginBtn}<div class="foot"><span class="rs">${next ? "重置 " + clock(next) : ""}</span>${chip}</div></div>`;
 }
-const tileHead = (meta, a) => `<div class="thead">${getVendorIconSVG(meta.icon, 21)}${a ? planBadge(a) : ""}</div>`;
+// 電腦版寫出名稱（格子窄，方案改放在滑鼠提示裡）；手機預覽照手機的樣子只有圖示與方案。
+const tileHead = (meta, a) => `<div class="thead"${PC && a?.plan ? ` title="${esc(a.plan)}"` : ""}>${getVendorIconSVG(meta.icon, PC ? 15 : 21)}${PC ? `<b class="tn">${meta.label}</b>` : a ? planBadge(a) : ""}</div>`;
 
 // 其他帳號區：各家展開（prefs.open）後的非主帳號，點一列＝設為主帳號。
 function othersBlock() {
@@ -223,6 +259,12 @@ function renderCards() {
   clearInterval(rotTimer);
   rotTimer = 0;
   const box = el("cards");
+  if (PC) {
+    // 設定的「面板」頁要看著卡片調；其他頁的預覽就在頁面裡，把卡片收起來才不用捲動。
+    box.hidden = panel === "settingsPanel" && prefs.pcTab !== "panel";
+    box.innerHTML = prefs.pcLayout === "tiles" ? `<div class="row3">${rotVendors.map(tile).join("")}</div>${othersBlock()}` : rotVendors.map(pcCard).join("");
+    return;
+  }
   if (prefs.view === "mini") {
     const mv = prefs.miniVendor;
     if (mv === "all") box.innerHTML = `<div class="row3 mini-row">${rotVendors.map(miniTile).join("")}</div>`;
@@ -247,6 +289,7 @@ function applyTheme(index) {
 }
 
 function renderPanels() {
+  if (PC) renderCards();
   for (const [button, id] of [["themeBtn", "themeMenu"], ["accountsBtn", "accountsPanel"], ["settingsBtn", "settingsPanel"]]) {
     el(id).hidden = panel !== id;
     el(button).classList.toggle("on", panel === id);
@@ -261,35 +304,84 @@ function renderPanels() {
       return `<div class="group">${getVendorIconSVG(meta.icon, 21)}<div class="list"><b>${meta.label}</b>${items || '<span class="note">尚未登入</span>'}<button class="link" data-add="${vendor}">＋ 新增帳號</button></div></div>`;
     }).join("") + (backend.kind === "web" ? `<div class="row"><span class="note">同一台電腦裝了桌面版？</span><button id="connect">連接桌面版</button></div>` : "");
   }
-  if (panel === "settingsPanel") {
-    const seg = (key, options, text = (o) => o) => `<div class="seg">${options.map((o) => `<button class="${prefs[key] === o ? "on" : ""}" data-pref="${key}" data-value="${o}">${text(o)}</button>`).join("")}</div>`;
-    // 兩組設定各有標題；右邊的按鈕決定頁面上方預覽哪一組（動到那一組的選項也會自動預覽它）。
-    const group = (view, title, rows) => { const on = prefs.view === view; return `<div class="sgroup"><div class="ghead"><h3>${title}</h3><button class="${on ? "on" : ""}" data-view="${view}">${on ? "預覽中" : "預覽這組"}</button></div>${rows}</div>`; };
-    const stdGroup = group("std", "4×2／4×3 小工具", `<div class="row">版面${seg("layout", Object.keys(LAYOUT_NAMES), (o) => LAYOUT_NAMES[o])}</div>`);
-    const miniGroup = group("mini", "4×1 小工具",
+  if (panel === "settingsPanel") el("settingsPanel").innerHTML = PC ? pcSettings() : webSettings();
+}
+
+const seg = (key, options, text = (o) => o) => `<div class="seg">${options.map((o) => `<button class="${prefs[key] === o ? "on" : ""}" data-pref="${key}" data-value="${o}">${text(o)}</button>`).join("")}</div>`;
+const block = (title, rows, side = "") => `<div class="sgroup"><div class="ghead"><h3>${title}</h3>${side}</div>${rows}</div>`;
+
+// 公開網站：這一頁自己的設定，與手機小工具樣式的預覽。
+function webSettings() {
+  // 兩組手機小工具各有標題；右邊的按鈕決定頁面上方預覽哪一組（動到那一組的選項也會自動預覽它）。
+  const group = (view, title, rows) => { const on = prefs.view === view; return block(title, rows, `<button class="${on ? "on" : ""}" data-view="${view}">${on ? "預覽中" : "預覽這組"}</button>`); };
+  return `<h2>這一頁的設定</h2>` +
+    block("一般", `<div class="row">百分比顯示${seg("mode", ["已用", "剩餘"])}</div><div class="row">自動更新${seg("every", [5, 15, 30, 60], (m) => m + " 分")}</div><div class="row">時間格式${seg("clock", ["24", "12"], (o) => o + " 小時")}</div>` +
+      (backend.kind === "web" ? `<div class="row">帳號備份<div class="seg"><button id="export">匯出</button><button id="import">匯入</button></div></div>` : "")) +
+    `<h2>手機小工具樣式預覽</h2><p class="note">只改變這一頁上方的樣子；手機上真正的小工具，請在手機 App 的設定裡改。電腦版的系統匣圖示與工作列長條，在桌面版面板的設定裡。</p>` +
+    group("std", "手機 4×2／4×3", `<div class="row">版面${seg("layout", Object.keys(LAYOUT_NAMES), (o) => LAYOUT_NAMES[o])}</div>`) +
+    group("mini", "手機 4×1",
       `<div class="row">顯示內容${seg("miniVendor", Object.keys(MINI_VENDOR_NAMES), (o) => MINI_VENDOR_NAMES[o])}</div>` +
       // 三行文字一律同時顯示 5h 與週，所以不需要「長條」；輪播才需要「輪播間隔」。
       (prefs.miniVendor !== "lines" ? `<div class="row">長條${seg("miniBars", Object.keys(MINI_BAR_NAMES), (o) => MINI_BAR_NAMES[o])}</div>` : "") +
       (prefs.miniVendor === "rotate" ? `<div class="row">輪播間隔${seg("rotateSec", ROTATE_SECS, (s) => s + " 秒")}</div>` : ""));
-    el("settingsPanel").innerHTML = `<h2>設定</h2>${stdGroup}${miniGroup}<div class="sgeneral"><div class="row">百分比顯示${seg("mode", ["已用", "剩餘"])}</div><div class="row">自動更新${seg("every", [5, 15, 30, 60], (m) => m + " 分")}</div><div class="row">時間格式${seg("clock", ["24", "12"], (o) => o + " 小時")}</div></div>` +
-      (trayCfg ? trayRows() : "") + (backend.kind === "web" ? `<div class="row">帳號備份<div class="seg"><button id="export">匯出</button><button id="import">匯入</button></div></div>` : "");
-  }
 }
 
-// 桌面版專用：系統匣圖示的樣式（長條／單一項目／雙排／固定圖示）、顯示哪一家、長條上的小圖。
-function trayRows() {
-  const seg = (key, options) => `<div class="seg">${options.map(([value, text]) => `<button class="${trayCfg[key] === value ? "on" : ""}" data-tray="${key}:${value}">${text}</button>`).join("")}</div>`;
-  const bars = trayCfg.mode === "bars";
-  const names = Object.entries(VENDORS).map(([vendor, meta]) => [vendor, meta.label]);
-  // 雙排：四顆按鈕＝「自動」＋三家；點家＝加入或移出，剛好選兩家才固定，其他情況都是自動挑最吃緊的兩家
-  const picked = trayCfg.dualVendors || [];
-  const dualSeg = `<div class="seg"><button class="${picked.length ? "" : "on"}" data-tray-dual="auto">自動</button>${names.map(([vendor, label]) => `<button class="${picked.includes(vendor) ? "on" : ""}" data-tray-dual="${vendor}">${label}</button>`).join("")}</div>`;
-  return `<div class="row">系統匣圖示${seg("mode", [["bars", "動態長條"], ["focus", "單一項目"], ["dual", "雙排"], ["app", "固定圖示"]])}</div>` +
-    (trayCfg.mode === "focus" ? `<div class="row">單一項目顯示${seg("focusVendor", [["auto", "最吃緊"], ...names])}</div>` : "") +
-    (trayCfg.mode === "dual" ? `<div class="row">雙排顯示（選兩家）${dualSeg}</div>` : "") +
-    (bars ? `<div class="row">長條上的小圖${seg("logoPosition", [["off", "不顯示"], ["top", "上緣"], ["bottom", "下緣"]])}</div>` : "") +
-    (bars && trayCfg.logoPosition !== "off" ? `<div class="row">小圖大小${seg("logoSize", [["small", "小"], ["medium", "中"], ["large", "大"]])}</div>` : "");
+// 電腦版：面板、系統匣圖示、工作列長條、程式。沒有任何手機小工具的選項。
+const VENDOR_CHOICES = Object.entries(VENDORS).map(([vendor, meta]) => [vendor, meta.label]);
+const choose = (key, options) => `<div class="seg">${options.map(([value, text]) => `<button class="${pc.settings[key] === value ? "on" : ""}" data-set="${key}:${value}">${text}</button>`).join("")}</div>`;
+const toggleRow = (on, attrs, label, hint = "") => `<button class="sw" role="switch" aria-checked="${Boolean(on)}" ${attrs}><span>${label}${hint ? `<small>${hint}</small>` : ""}</span><i></i></button>`;
+const setSwitch = (key, label, hint) => toggleRow(pc.settings[key], `data-set="${key}:${!pc.settings[key]}"`, label, hint);
+const STRIP_STATUS = {
+  shown: () => "顯示中。左鍵開面板、右鍵開選單。",
+  starting: () => "準備中…",
+  noSpace: ({ room, need }) => `工作列空位不夠（剩 ${room}、需要 ${need} 像素），先收起來；有空位會自動出現，也可以換窄一點的款式。`,
+  fullscreen: () => "有全螢幕程式在前面，先收起來。",
+  autohide: () => "工作列自動隱藏中，長條跟著收起來。",
+  vertical: () => "工作列放在螢幕左右兩側時，長條放不下。",
+};
+const stripStatus = (s) => (STRIP_STATUS[s.shown ? "shown" : s.hide] || (() => "讀不到工作列的位置，暫時顯示不了。"))(s);
+
+function pcSettings() {
+  const panelBlock = block("面板", `<div class="row">版面${seg("pcLayout", Object.keys(PC_LAYOUT_NAMES), (o) => PC_LAYOUT_NAMES[o])}</div><div class="row">百分比顯示${seg("mode", ["已用", "剩餘"])}</div><div class="row">時間格式${seg("clock", ["24", "12"], (o) => o + " 小時")}</div><div class="row">自動更新${seg("every", [5, 15, 30, 60], (m) => m + " 分")}</div>`);
+  if (!pc) return `${panelBlock}${desktop ? "" : `<p class="note">系統匣圖示與工作列長條，請點右下角的圖示，在那個面板的設定裡改。</p>`}`;
+  const s = pc.settings, week = s.content === "week";
+  const icons = `<div class="tray-preview">${pc.icons.map((i) => `<figure><img src="${i.url}" alt=""><figcaption>${VENDORS[i.vendor].label}</figcaption></figure>`).join("")}<span>目前的圖示<br>（放大兩倍）</span></div>`;
+  const hidden = pc.pins.supported && pc.pins.hidden > 0 ? `<div class="tip"><span>Windows 把圖示收在「^」裡，工作列上看不到。</span><button class="primary" data-act="pinIcons">固定顯示</button></div>` : "";
+  const trayBlock = block("右下角的圖示", icons + hidden +
+    `<div class="row">圖示數量${choose("count", [["three", "三家各一顆"], ["one", "只留一顆"]])}</div>` +
+    (s.count === "one" ? `<div class="row">顯示哪一家${choose("focusVendor", [["auto", "最吃緊的"], ...VENDOR_CHOICES])}</div>` : "") +
+    toggleRow(week, `data-set="content:${week ? "fill" : "week"}"`, "底部顯示每週用量", week ? "左邊色條認品牌，大數字是 5 小時" : "關掉時整顆由左到右填滿，只看 5 小時") +
+    setSwitch("frame", "警戒框", "任一額度用到 80% 就加上外框和紅點") +
+    setSwitch(week ? "weekBg" : "fillBg", "品牌底色", "關掉時底色改成深灰"));
+  const on = s.strip !== "off", single = s.strip === "G1" || s.strip === "G2";
+  const rows = rotVendors.map((vendor) => { const m = rowsFor(vendor)[0]; return { vendor, short: m?.short?.used ?? null, week: m?.long?.used ?? null, month: m?.longKind === "month" }; });
+  const styles = `<div class="strips">${Object.entries(STRIP_STYLES).map(([id, meta]) => `<button class="strip-pick${s.strip === id ? " on" : ""}" data-set="strip:${id}" title="${meta.hint}">${stripHtml(id, rows, s)}<span>${meta.name}<small>${id}・寬 ${meta.width}</small></span></button>`).join("")}</div>`;
+  const stripBlock = block("工作列長條", toggleRow(on, `data-set="strip:${on ? "off" : prefs.stripStyle}"`, "在工作列上顯示長條", on ? stripStatus(pc.strip) : "把數字直接貼在工作列的空位上；點下面任一款就打開") +
+    styles + (on ? (single ? `<div class="row">顯示哪一家${choose("stripVendor", VENDOR_CHOICES)}</div>` : "") +
+      `<div class="row">位置${choose("stripSide", [["auto", "自動"], ["right", "系統匣旁"], ["left", "左邊空位"]])}</div>` +
+      setSwitch("stripFrame", "警戒框", "用到 80% 就加上外框和紅點") + setSwitch("stripBg", "品牌底色", "關掉時底色是深灰") : ""));
+  const u = pc.update;
+  const appBlock = block("程式", toggleRow(pc.autoStart, `data-act="autoStart" data-value="${pc.autoStart ? "" : "1"}"`, "開機時自動啟動") +
+    `<div class="row"><span>版本 ${esc(pc.version)}${u.text ? `<small class="note">　${esc(u.text)}</small>` : ""}</span>${u.ready ? `<button class="primary" data-act="installUpdate">立即更新</button>` : `<button data-act="checkUpdate">檢查更新</button>`}</div>`);
+  const tabs = `<div class="tabs" role="tablist">${Object.entries(PC_TABS).map(([id, name]) => `<button role="tab" aria-selected="${prefs.pcTab === id}" class="${prefs.pcTab === id ? "on" : ""}" data-pref="pcTab" data-value="${id}">${name}</button>`).join("")}</div>`;
+  return tabs + { panel: panelBlock, tray: trayBlock, strip: stripBlock, app: appBlock }[prefs.pcTab];
 }
+
+// 剛更新完：列出這版改了什麼；有新版下載好：一顆立即更新。
+function renderNews() {
+  const box = el("news"), news = pc?.news, ready = pc?.update.ready;
+  box.hidden = !news && !ready;
+  box.innerHTML = (ready ? `<div class="tip"><span>新版本 ${esc(ready)} 已下載</span><button class="primary" data-act="installUpdate">立即更新</button></div>` : "") +
+    (news ? `<h3>已更新到 ${esc(news.version)}</h3><ul>${news.items.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><div class="seg"><button class="primary" data-act="newsSeen">知道了</button><button data-tab="tray">調整圖示</button><button data-tab="strip">試試工作列長條</button></div>` : "");
+}
+function takeState(next) {
+  if (!next) return;
+  pc = next;
+  renderNews();
+  if (panel === "settingsPanel") renderPanels();
+}
+// 面板上選的顯示方式也套用到系統匣圖示、滑鼠提示與工作列長條。
+const syncDesktop = () => desktop?.set({ percent: prefs.mode === "剩餘" ? "left" : "used", clock: prefs.clock, every: prefs.every, primary: prefs.primary }).then(takeState).catch(() => {});
 
 function render() {
   const shown = Object.keys(VENDORS).map((v) => rowsFor(v)[0]).filter(Boolean);
@@ -443,19 +535,13 @@ document.addEventListener("click", async (event) => {
     accounts = await backend.accounts();
     return load(true);
   }
-  if (d.trayDual && desktop?.setTray) {
-    // 自動＝清空；點某一家＝加入或移出，超過兩家時把最早選的擠掉
-    const picked = d.trayDual === "auto" ? [] : (trayCfg.dualVendors || []).includes(d.trayDual) ? trayCfg.dualVendors.filter((v) => v !== d.trayDual) : [...(trayCfg.dualVendors || []), d.trayDual].slice(-2);
-    trayCfg = await desktop.setTray({ dualVendors: picked, mode: "dual" });
-    // 選了一家還沒選滿兩家：先記在畫面上，等選滿兩家才送出（送出前主程式視為自動）
-    trayCfg = { ...trayCfg, dualVendors: picked };
-    return renderPanels();
+  if (d.set && desktop) {
+    const [key, raw] = d.set.split(":");
+    if (key === "strip" && raw !== "off") { prefs.stripStyle = raw; savePrefs(); }
+    return takeState(await desktop.set({ [key]: raw === "true" ? true : raw === "false" ? false : raw }));
   }
-  if (d.tray && desktop?.setTray) {
-    const [key, value] = d.tray.split(":");
-    trayCfg = await desktop.setTray({ [key]: value });
-    return renderPanels();
-  }
+  if (d.act && desktop) return takeState(await desktop.act(d.act, d.value));
+  if (d.tab) { prefs.pcTab = d.tab; savePrefs(); panel = "settingsPanel"; return renderPanels(); }
   if (d.rot) return rotStep(Number(d.rot));
   if ("pause" in d) { prefs.miniPaused = !prefs.miniPaused; savePrefs(); return renderCards(); }
   if (d.pref) {
@@ -474,6 +560,7 @@ document.addEventListener("click", async (event) => {
   else return;
   savePrefs();
   render();
+  syncDesktop();
 });
 // 輪播：滑鼠移上去暫停、左右滑動切換（位移超過 40px）。
 (() => {
@@ -511,6 +598,13 @@ function schedule() {
   timer = setInterval(() => load(true), prefs.every * 60e3);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(false); });
+// 電腦版的「還有多久重置」每 30 秒往下跳。
+if (PC) setInterval(() => { if (!document.hidden && !busy) renderCards(); }, 30e3);
+if (desktop) {
+  desktop.onState(takeState);
+  desktop.onFocusVendor((vendor) => { hot = vendor; renderCards(); });
+  desktop.getState().then(takeState).then(syncDesktop).catch(() => {});
+}
 (async () => {
   applyTheme(prefs.theme);
   if (backend.cached) quota = backend.cached();

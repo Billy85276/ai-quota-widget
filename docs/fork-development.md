@@ -75,10 +75,16 @@ gh workflow run smoke.yml -f run_id=<舊版 build 的 run id> -f scenario=update
 ```bash
 cd desktop
 npm install
+pwsh -File native/build.ps1   # 用 Windows 內建編譯器產生 native/taskbar.exe（工作列偵測，長條與「固定顯示」要用）
 npx electron-builder --win nsis --publish never
 ```
 
-把 `dist/` 的 `AI-Quota-Setup.exe`、`.blockmap`、`latest.yml` 複製到 `web/desktop/` 再部署網站。版本號在 `desktop/package.json`，改版要調高。安裝檔需小於 100 MB。測試：`node --test desktop/readers.test.js`。
+把 `dist/` 的 `AI-Quota-Setup.exe`、`.blockmap`、`latest.yml` 複製到 `web/desktop/` 再部署網站。版本號在 `desktop/package.json`，改版要調高。安裝檔需小於 100 MB。測試：在 `desktop/` 執行 `node --test`。
+
+- `native/taskbar.cs`：量工作列的空位、把長條維持在工作列上面、把自己的圖示設為固定顯示。只讀視窗位置，不截圖、不連網。
+- `native/installer.nsh`：安裝檔的額外步驟（已經裝好時先問要不要直接啟動）。自動更新與 `/S` 靜默安裝不受影響。
+- `release-notes.md`：這一版改了什麼，會寫進更新通知與更新後第一次開啟的面板，改版時一起更新。
+- `release/make-installer-icon.py`：由程式圖示產生安裝檔圖示（加下載箭頭）。
 
 ## 6. 改圖示
 

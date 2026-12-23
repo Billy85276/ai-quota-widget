@@ -1,10 +1,16 @@
 "use strict";
-// 面板需要的三個動作：跟著內容調高度、收進系統匣、固定不收起。
+// 面板與工作列長條需要的動作。網頁端只能呼叫這幾個，拿不到其他能力。
 const { contextBridge, ipcRenderer } = require("electron");
+const listen = (channel) => (handler) => ipcRenderer.on(channel, (event, data) => handler(data));
 contextBridge.exposeInMainWorld("aiqDesktop", {
   resize: (height) => ipcRenderer.send("aiq:resize", height),
   hide: () => ipcRenderer.send("aiq:hide"),
   pin: (value) => ipcRenderer.send("aiq:pin", value),
-  getTray: () => ipcRenderer.invoke("aiq:getTray"),
-  setTray: (settings) => ipcRenderer.invoke("aiq:setTray", settings),
+  getState: () => ipcRenderer.invoke("aiq:getState"),
+  set: (settings) => ipcRenderer.invoke("aiq:set", settings),
+  act: (name, value) => ipcRenderer.invoke("aiq:act", name, value),
+  onState: listen("aiq:state"),
+  onFocusVendor: listen("aiq:focus"),
+  onStrip: listen("aiq:strip"),
+  strip: (action) => ipcRenderer.send("aiq:stripAct", action),
 });

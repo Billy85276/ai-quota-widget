@@ -1,11 +1,13 @@
-// Windows 桌面版：系統匣圖示 + 小面板。畫面與瀏覽器版共用（由本機伺服器提供）。
+// Windows 桌面版：系統匣圖示 + 工作列長條 + 小面板。畫面與瀏覽器版共用（由本機伺服器提供）。
 "use strict";
-const { app, BrowserWindow, Tray, Menu, shell, screen, nativeImage, dialog, ipcMain, safeStorage } = require("electron");
+const { app, BrowserWindow, Menu, shell, screen, dialog, ipcMain, safeStorage } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { createService, startServer, PORT } = require("./server");
 const { createDiag } = require("./diag");
 const trayIcon = require("./trayicon");
+const display = require("./display");
+const { createTrays, createStrip, iconPins, iconOptions } = require("./widgets");
 
 const diag = createDiag(app.getPath("userData"));
 let exitReason = "系統或其他程式要求結束";
@@ -14,76 +16,98 @@ const asset = (name) => path.join(__dirname, "assets", name);
 const webDir = app.isPackaged ? path.join(process.resourcesPath, "web") : path.join(__dirname, "..", "web");
 const POPUP = `http://127.0.0.1:${PORT}/?view=popup`;
 const WIDTH = 400;
-let tray = null, win = null, service = null, quitting = false, pinned = false, hiddenAt = 0;
+let win = null, service = null, quitting = false, pinned = false, hiddenAt = 0, lastVendor = "";
 
-const percent = (c) => (c.used === null ? "–" : Math.round(c.used) + "%");
-const VENDOR_ORDER = ["claude", "codex", "antigravity"];
+// ---------- 顯示設定（系統匣、長條、面板共用），存在使用者資料夾 ----------
+const settingsFile = () => path.join(app.getPath("userData"), "tray-settings.json");
+let settings = { ...display.DEFAULTS };
+let lastData = null, pins = { supported: false, total: 0, hidden: 0 }, news = null, updateInfo = { text: "", ready: "" };
+function loadSettings() { try { settings = display.merge(settings, JSON.parse(fs.readFileSync(settingsFile(), "utf8"))); } catch { /* 第一次執行還沒有這個檔 */ } }
+function saveSettings() { try { fs.writeFileSync(settingsFile(), JSON.stringify(settings)); } catch (error) { logError("settings", error); } }
 
-// 系統匣圖示：三根長條（Claude／Codex／Antigravity），高度與顏色隨用量變化；各種螢幕縮放都附上對應大小。
-// 系統匣圖示設定（小圖放上緣／下緣、大小），存在使用者資料夾。
-const trayFile = () => path.join(app.getPath("userData"), "tray-settings.json");
-const MODES = ["bars", "focus", "dual", "app"], FOCUS_VENDORS = ["auto", ...VENDOR_ORDER], POSITIONS = ["off", "top", "bottom"], SIZES = Object.keys(trayIcon.LOGO_SIZES);
-let traySettings = { ...trayIcon.DEFAULTS, dualVendors: [] };
-let lastUsed = [null, null, null];
-// 把一份設定裡合法的欄位挑出來放進 traySettings（讀檔與面板送來的都走這裡，不合法的一律忽略）。
-function applyTrayFields(next) {
-  if (MODES.includes(next?.mode)) traySettings.mode = next.mode;
-  if (POSITIONS.includes(next?.logoPosition)) traySettings.logoPosition = next.logoPosition;
-  if (SIZES.includes(next?.logoSize)) traySettings.logoSize = next.logoSize;
-  if (FOCUS_VENDORS.includes(next?.focusVendor)) traySettings.focusVendor = next.focusVendor;
-  if (Array.isArray(next?.dualVendors)) {
-    const two = [...new Set(next.dualVendors.filter((v) => VENDOR_ORDER.includes(v)))];
-    traySettings.dualVendors = two.length === 2 ? two : []; // 不是剛好兩家＝自動挑最吃緊的兩家
-  }
+const trays = createTrays({
+  fallback: asset("icon.ico"), onMenu: () => menu(), onError: (error) => logError("tray", error),
+  // 面板開著時點同一家的圖示＝收起；失焦已經把它收起，這一下不要又打開。點別家＝換看那一家。
+  onClick: (vendor) => togglePanel(vendor),
+  // 使用者以前就把圖示固定在工作列的話，拆出來的另外兩顆也跟著固定。
+  onCreated: () => setTimeout(() => refreshPins("inherit"), 4000),
+});
+const strip = createStrip({ url: `http://127.0.0.1:${PORT}/strip.html`, preload: path.join(__dirname, "preload.js"), onStatus: () => pushState(), log: (...text) => diag.log(...text) });
+
+function trayRows() {
+  const rows = display.rows(lastData, settings.primary);
+  if (settings.count === "three") return rows;
+  return [settings.focusVendor === "auto" ? display.tightest(rows) : rows.find((r) => r.vendor === settings.focusVendor)];
 }
-function loadTraySettings() {
-  try { applyTrayFields(JSON.parse(fs.readFileSync(trayFile(), "utf8"))); } catch {}
+function refreshWidgets() {
+  trays.update(trayRows().reverse(), settings); // Windows 把後加的圖示放在左邊，倒著建立才會由左到右是 Claude、Codex、Antigravity
+  strip.update(display.rows(lastData, settings.primary), settings);
+  pushState();
 }
-// 工作列是淺色還是深色（決定數字用什麼顏色）：讀 Windows 的個人化設定。
-function taskbarIsLight() {
-  try {
-    const out = require("child_process").execFileSync("reg", ["query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "/v", "SystemUsesLightTheme"], { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
-    return /0x1\s*$/m.test(out);
-  } catch { return false; }
+async function refreshPins(action = "icons") {
+  pins = await iconPins(action);
+  trays.setIconSize(pins.iconSize);
+  pushState();
 }
-function trayImage(usedList) {
-  // 選了「只顯示應用圖示」：固定的程式圖示。沒有數據時不改用別的圖，而是畫成空的長條，表示還沒連線。
-  if (traySettings.mode === "app") return nativeImage.createFromPath(asset("icon.ico"));
-  const options = { ...traySettings, lightTaskbar: taskbarIsLight() };
-  const image = nativeImage.createFromBuffer(trayIcon.png(16, usedList, options), { scaleFactor: 1 });
-  for (const scale of [1.25, 1.5, 1.75, 2]) image.addRepresentation({ scaleFactor: scale, buffer: trayIcon.png(Math.round(16 * scale), usedList, options) });
-  return image;
-}
-ipcMain.handle("aiq:getTray", () => traySettings);
-ipcMain.handle("aiq:setTray", (event, next) => {
-  if (!win || event.sender !== win.webContents) return traySettings;
-  applyTrayFields(next);
-  try { fs.writeFileSync(trayFile(), JSON.stringify(traySettings)); } catch {}
-  tray?.setImage(trayImage(lastUsed));
-  return traySettings;
+
+// 面板要的全部狀態。圖示預覽就是真正放進系統匣的那幾張圖。
+const state = () => ({
+  settings, version: app.getVersion(), news, pins, strip: strip.status(), update: updateInfo, autoStart: autoStart(),
+  icons: trayRows().map((row) => ({ vendor: row.vendor, url: `data:image/png;base64,${trayIcon.png(16, row, iconOptions(settings)).toString("base64")}` })),
+});
+function pushState() { if (win && !win.webContents.isLoading()) win.webContents.send("aiq:state", state()); }
+
+const ACTIONS = {
+  pinIcons: () => refreshPins("pin"),
+  autoStart: (on) => app.setLoginItemSettings({ openAtLogin: Boolean(on), args: ["--hidden"] }),
+  checkUpdate: () => checkUpdate(false),
+  installUpdate: () => installUpdate(),
+  newsSeen: () => { news = null; settings.seenVersion = app.getVersion(); saveSettings(); },
+};
+ipcMain.handle("aiq:getState", (event) => { if (!fromPanel(event)) return null; refreshPins(); return state(); });
+ipcMain.handle("aiq:set", (event, next) => {
+  if (!fromPanel(event)) return null;
+  const every = settings.every;
+  settings = display.merge(settings, { ...next, seenVersion: undefined, openedVersion: undefined });
+  saveSettings();
+  if (settings.every !== every) schedule();
+  refreshWidgets();
+  return state();
+});
+ipcMain.handle("aiq:act", async (event, name, value) => {
+  if (!fromPanel(event) || !Object.hasOwn(ACTIONS, name)) return null;
+  await ACTIONS[name](value);
+  return state();
+});
+ipcMain.on("aiq:stripAct", (event, action) => {
+  if (!strip.owns(event.sender)) return;
+  if (action === "cycle") {
+    const next = (trayIcon.VENDORS.indexOf(settings.stripVendor) + 1) % trayIcon.VENDORS.length;
+    settings = display.merge(settings, { stripVendor: trayIcon.VENDORS[next] });
+    saveSettings();
+    refreshWidgets();
+  } else if (action === "menu") menu().popup({ window: strip.window() });
+  else if (action === "panel") togglePanel(["G1", "G2"].includes(settings.strip) ? settings.stripVendor : "", strip.bounds());
 });
 
-function showInTray(data) {
-  if (!tray) return;
-  const lines = [];
-  const used = {};
-  for (const a of data.accounts) {
-    if (a.vendor in used) continue;
-    const label = { claude: "Claude", codex: "Codex", antigravity: "Antigravity" }[a.vendor];
-    lines.push(a.fetchedAt ? `${label}  5h ${percent(a.short)}  週 ${percent(a.long)}` : `${label}  ${a.error ? "讀取失敗" : "–"}`);
-    const values = [a.short.used, a.long.used].filter((v) => typeof v === "number");
-    used[a.vendor] = a.fetchedAt && values.length ? Math.max(...values) : null;
-  }
-  // Windows 的系統匣提示最多約 127 個字。
-  tray.setToolTip(["AI 額度（已用）", ...lines].join("\n").slice(0, 127));
-  lastUsed = VENDOR_ORDER.map((v) => used[v] ?? null);
-  tray.setImage(trayImage(lastUsed));
-}
+function showInTray(data) { lastData = data; refreshWidgets(); }
 
-function placeNearTray() {
-  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+let pollTimer = 0;
+function schedule() { clearInterval(pollTimer); pollTimer = setInterval(() => service.quota(true), settings.every * 60e3); }
+
+// 預設靠右下角（系統匣旁）；從工作列長條點開時，對齊長條的中央。
+function placePanel(anchor) {
+  const area = (anchor ? screen.getDisplayMatching(anchor) : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())).workArea;
   const { height } = win.getBounds();
-  win.setBounds({ x: area.x + area.width - WIDTH - 10, y: area.y + area.height - height - 10, width: WIDTH, height });
+  const right = area.x + area.width - WIDTH - 10;
+  const x = anchor ? Math.max(area.x + 10, Math.min(right, Math.round(anchor.x + anchor.width / 2 - WIDTH / 2))) : right;
+  win.setBounds({ x, y: area.y + area.height - height - 10, width: WIDTH, height });
+}
+function togglePanel(vendor = "", anchor) {
+  const same = vendor === lastVendor;
+  if (same && win?.isVisible()) return win.hide();
+  if (same && Date.now() - hiddenAt < 400) return;
+  openPanel(vendor, anchor);
 }
 // 內容變高變矮時，底邊留在原位。
 function fitHeight(wanted) {
@@ -99,7 +123,8 @@ const fromPanel = (event) => win && event.sender === win.webContents;
 ipcMain.on("aiq:resize", (event, height) => fromPanel(event) && fitHeight(height));
 ipcMain.on("aiq:hide", (event) => fromPanel(event) && win.hide());
 ipcMain.on("aiq:pin", (event, value) => { if (fromPanel(event)) pinned = Boolean(value); });
-function openPanel() {
+function openPanel(vendor = "", anchor) {
+  lastVendor = vendor;
   if (!win) {
     win = new BrowserWindow({
       width: WIDTH, height: 360, show: false, title: "AI 額度", icon: asset("icon.ico"),
@@ -113,21 +138,24 @@ function openPanel() {
     win.on("close", (event) => { if (!quitting) { event.preventDefault(); win.hide(); } });
     win.on("minimize", () => win.hide());
     win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith("https://")) shell.openExternal(url); return { action: "deny" }; });
-    win.once("ready-to-show", () => { placeNearTray(); win.show(); win.focus(); });
+    win.once("ready-to-show", () => { placePanel(anchor); win.show(); win.focus(); win.webContents.send("aiq:focus", lastVendor); });
     return;
   }
-  placeNearTray();
+  placePanel(anchor);
   win.show();
   win.focus();
+  win.webContents.send("aiq:focus", vendor);
+  refreshPins();
 }
 
 function menu() {
   return Menu.buildFromTemplate([
-    { label: "開啟面板", click: openPanel },
+    { label: "開啟面板", click: () => openPanel() },
     { label: "在瀏覽器開啟", click: () => shell.openExternal(`http://127.0.0.1:${PORT}/`) },
     { label: "重新整理", click: () => { service.quota(true); win?.webContents.reload(); } },
+    { label: "關閉工作列長條", visible: settings.strip !== "off", click: () => { settings = display.merge(settings, { strip: "off" }); saveSettings(); refreshWidgets(); } },
     { type: "separator" },
-    { label: "開機時自動啟動", type: "checkbox", checked: autoStart(), click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked, args: ["--hidden"] }) },
+    { label: "開機時自動啟動", type: "checkbox", checked: autoStart(), click: (item) => { ACTIONS.autoStart(item.checked); pushState(); } },
     { label: "檢查更新", click: () => checkUpdate(true) },
     { label: `版本 ${app.getVersion()}`, enabled: false },
     { type: "separator" },
@@ -158,18 +186,37 @@ function watchHealth() {
   app.on("child-process-gone", (event, details) => diag.log("子程序結束", `${details.type} ${details.reason} ${details.exitCode}`));
 }
 
+// 更新：啟動時與每 6 小時檢查。manual＝從選單按的，結果用對話框回報；面板上的狀態文字一律會更新。
+function installUpdate() {
+  if (!updateInfo.ready) return;
+  exitReason = "安裝更新";
+  quitting = true;
+  require("electron-updater").autoUpdater.quitAndInstall();
+}
+function setUpdate(text, ready = "") { updateInfo = { text, ready }; pushState(); }
 function checkUpdate(manual) {
-  if (!app.isPackaged) return manual && dialog.showMessageBox({ message: "開發模式不檢查更新" });
+  if (!app.isPackaged) { setUpdate("開發模式不檢查更新"); return manual && dialog.showMessageBox({ message: updateInfo.text }); }
+  if (updateInfo.ready && !manual) return;
   const { autoUpdater } = require("electron-updater");
   autoUpdater.removeAllListeners();
-  autoUpdater.on("update-not-available", () => manual && dialog.showMessageBox({ message: "已是最新版本" }));
-  autoUpdater.on("error", (error) => { diag.log("檢查更新失敗", error.message); if (manual) dialog.showMessageBox({ type: "warning", message: "檢查更新失敗", detail: error.message }); });
+  setUpdate("檢查中…");
+  autoUpdater.on("update-not-available", () => { setUpdate("已是最新版本"); if (manual) dialog.showMessageBox({ message: `已是最新版本（${app.getVersion()}）` }); });
+  autoUpdater.on("update-available", (info) => { setUpdate(`找到 ${info.version}，下載中…`); if (manual) dialog.showMessageBox({ message: `找到新版本 ${info.version}`, detail: "正在下載，下載好會再跳出通知。" }); });
+  autoUpdater.on("download-progress", (p) => setUpdate(`下載中 ${Math.round(p.percent)}%`));
+  autoUpdater.on("error", (error) => { diag.log("檢查更新失敗", error.message); setUpdate("檢查更新失敗，稍後會再試"); if (manual) dialog.showMessageBox({ type: "warning", message: "檢查更新失敗", detail: error.message }); });
   autoUpdater.on("update-downloaded", async (info) => {
     diag.log("新版本已下載", info.version);
-    const answer = await dialog.showMessageBox({ message: `新版本 ${info.version} 已下載`, buttons: ["立即更新", "稍後"], defaultId: 0, cancelId: 1 });
-    if (answer.response === 0) { exitReason = "安裝更新"; quitting = true; autoUpdater.quitAndInstall(); }
+    setUpdate(`${info.version} 已下載`, info.version);
+    const detail = typeof info.releaseNotes === "string" ? info.releaseNotes.replace(/<[^>]+>/g, "").trim().slice(0, 900) : "";
+    const answer = await dialog.showMessageBox({ message: `AI 額度 ${info.version} 已下載`, detail, buttons: ["立即更新", "稍後"], defaultId: 0, cancelId: 1 });
+    if (answer.response === 0) installUpdate();
   });
   autoUpdater.checkForUpdates().catch(() => {});
+}
+// 更新後第一次開啟：在面板最上面列出這版改了什麼，按「知道了」才收起。
+function readNews() {
+  try { return { version: app.getVersion(), items: fs.readFileSync(path.join(__dirname, "release-notes.md"), "utf8").split(/\r?\n/).filter((l) => l.startsWith("- ")).map((l) => l.slice(2)) }; }
+  catch { return null; }
 }
 
 // 任何沒接住的錯誤都記到使用者資料夾的 error.log，不再默默失敗。
@@ -190,12 +237,19 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", () => { diag.log("又點了一次啟動", "已經在執行，打開面板"); openPanel(); });
   app.on("window-all-closed", () => {});
-  app.on("before-quit", () => { quitting = true; logLife(`quit ${exitReason}`); diag.end(exitReason); });
+  app.on("before-quit", () => { quitting = true; strip.close(); logLife(`quit ${exitReason}`); diag.end(exitReason); });
   app.whenReady().then(async () => {
     app.setAppUserModelId("app.aiquota.desktop");
+    const firstInstall = !fs.existsSync(path.join(app.getPath("userData"), "app.log"));
     logLife(`start ${app.getVersion()}`);
     watchHealth();
-    loadTraySettings();
+    loadSettings();
+    // 第一次安裝不用看更新說明；更新後說明會一直留在面板上，直到按「知道了」。
+    const updated = !firstInstall && settings.openedVersion !== app.getVersion();
+    if (firstInstall) settings.seenVersion = app.getVersion();
+    if (settings.seenVersion !== app.getVersion()) news = readNews();
+    settings.openedVersion = app.getVersion();
+    saveSettings();
     service = createService(app.getPath("userData"), showInTray, { safeStorage, openExternal: (url) => shell.openExternal(url), diag: diag.log });
     try { await startServer(service, webDir); }
     catch (error) {
@@ -203,19 +257,13 @@ else {
       exitReason = "本機連接埠被占用";
       return app.quit();
     }
-    try { tray = new Tray(trayImage([null, null, null])); }
-    catch (error) {
-      // 畫圖失敗也不能讓程式變成看不見的殭屍：記下原因，改用內建的程式圖示。
-      logError("tray", error);
-      tray = new Tray(asset("icon.ico"));
-    }
-    tray.setToolTip("AI 額度：讀取中…");
-    // 面板開著時點匣圖示：失焦已經把它收起，這一下不要又打開。
-    tray.on("click", () => { if (win?.isVisible()) win.hide(); else if (Date.now() - hiddenAt > 400) openPanel(); });
-    tray.on("right-click", () => tray.popUpContextMenu(menu()));
-    if (!process.argv.includes("--hidden")) openPanel();
+    await refreshPins(); // 先問到圖示該畫多大
+    screen.on("display-metrics-changed", async () => { await refreshPins(); refreshWidgets(); });
+    refreshWidgets();
+    // 剛更新完：就算是開機自動啟動也把面板打開一次，讓人看得到換了什麼。
+    if (updated || !process.argv.includes("--hidden")) openPanel();
     await service.quota(false);
-    setInterval(() => service.quota(true), 5 * 60e3);
+    schedule();
     checkUpdate(false);
     // 長時間開著也會收到更新：每 6 小時再查一次（選「稍後」的話，結束程式時也會自動裝好）。
     setInterval(() => checkUpdate(false), 6 * 3600e3);
@@ -224,7 +272,7 @@ else {
       openPanel();
       setTimeout(async () => {
         fs.writeFileSync(process.env.AIQ_CAPTURE, (await win.webContents.capturePage()).toPNG());
-        console.log("captured", process.env.AIQ_CAPTURE, tray.getBounds());
+        console.log("captured", process.env.AIQ_CAPTURE, trays.list.map((t) => t.getBounds()));
       }, 6000);
     }
   });

@@ -1,8 +1,8 @@
 {
   "name": "ai-quota-desktop",
   "productName": "AI 額度",
-  "version": "1.0.11",
-  "description": "Claude / Codex / Antigravity 額度的系統匣工具",
+  "version": "1.0.12",
+  "description": "Claude、Codex、Antigravity 額度監控",
   "author": "AI Quota",
   "private": true,
   "main": "main.js",
@@ -28,9 +28,13 @@
       "readers.js",
       "antigravity.js",
       "trayicon.js",
-      "logos.js",
+      "display.js",
+      "widgets.js",
       "diag.js",
+      "release-notes.md",
+      "native/taskbar.exe",
       "assets/**",
+      "!assets/installer.ico",
       "package.json"
     ],
     "extraResources": [
@@ -39,6 +43,9 @@
         "to": "web",
         "filter": [
           "index.html",
+          "strip.html",
+          "strip.js",
+          "strip.css",
           "app.css",
           "app.js",
           "backend.js",
@@ -56,7 +63,9 @@
       "oneClick": true,
       "perMachine": false,
       "artifactName": "AI-Quota-Setup.exe",
-      "shortcutName": "AI 額度"
+      "shortcutName": "AI 額度",
+      "installerIcon": "assets/installer.ico",
+      "include": "native/installer.nsh"
     },
     "publish": [
       {
@@ -68,6 +77,12 @@
       "zh-TW",
       "en-US"
     ],
-    "compression": "maximum"
+    "compression": "maximum",
+    "asarUnpack": [
+      "native/taskbar.exe"
+    ],
+    "releaseInfo": {
+      "releaseNotesFile": "release-notes.md"
+    }
   }
 }

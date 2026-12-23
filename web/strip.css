@@ -1,0 +1,14 @@
+/* 工作列長條（電腦版）：高 36，五種寬度。長條視窗與設定頁的預覽共用這份。 */
+.g-widget { box-sizing: border-box; height: 36px; border-radius: 8px; display: inline-flex; align-items: center; position: relative; flex: none; font-family: "Segoe UI", "Microsoft JhengHei UI", sans-serif; font-variant-numeric: tabular-nums; color: #fff; text-align: left; user-select: none; }
+.g-widget * { box-sizing: border-box; }
+.g-logo { display: block; border-radius: 5px; flex: none; }
+.g-track { display: block; background: rgba(255, 255, 255, .14); border-radius: 999px; overflow: hidden; }
+.g-fill { display: block; height: 100%; border-radius: 999px; transition: width .2s ease, background .2s ease; }
+.g-dot { position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: #ef4444; border: 1.5px solid #202424; box-shadow: 0 0 6px #ef4444; }
+.g-widget > .g-dot { top: 1px; right: 1px; }
+.g-row { display: flex; align-items: center; line-height: 1; }
+html.strip-window, html.strip-window body { margin: 0; padding: 0; background: #161a1e; overflow: hidden; }
+html.strip-window #strip { display: flex; cursor: pointer; }
+/* 螢幕縮放不是整數時視窗會多 1 像素，讓長條直接填滿視窗。 */
+html.strip-window .g-widget { width: 100vw !important; height: 100vh; }
+html.strip-window .g-widget:active { transform: scale(.97); }

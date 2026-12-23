@@ -77,3 +77,6 @@ web/.vercel/
 web/.env*
 desktop/node_modules/
 desktop/dist/
+
+# 由 desktop/native/build.ps1 產生
+desktop/native/taskbar.exe

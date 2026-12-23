@@ -9,7 +9,7 @@ const { createAntigravity } = require("./antigravity");
 
 const PORT = 47831;
 const SITE = "https://ai-quota-widget-livid.vercel.app";
-const FILES = { "/": "index.html", "/index.html": "index.html", "/app.css": "app.css", "/app.js": "app.js", "/backend.js": "backend.js", "/themes.js": "themes.js", "/icon.png": "icon.png", "/manifest.webmanifest": "manifest.webmanifest" };
+const FILES = { "/": "index.html", "/index.html": "index.html", "/app.css": "app.css", "/app.js": "app.js", "/backend.js": "backend.js", "/themes.js": "themes.js", "/strip.html": "strip.html", "/strip.js": "strip.js", "/strip.css": "strip.css", "/icon.png": "icon.png", "/manifest.webmanifest": "manifest.webmanifest" };
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 // 指令工具的官方安裝說明（按『安裝教學』時用預設瀏覽器開啟，不代為下載執行）。
 const INSTALL_PAGES = { claude: "https://code.claude.com/docs/en/setup", codex: "https://developers.openai.com/codex/cli" };

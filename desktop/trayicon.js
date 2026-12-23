@@ -1,194 +1,148 @@
-// 系統匣圖示：三根長條，由左到右是 Claude、Codex、Antigravity。
-// 高度＝已用比例，顏色＝狀況（綠 <60、黃 60–80、橘 80–95、紅 ≥95；灰＝讀不到）。
-// 自己畫成 PNG（不靠外部圖檔），掃一眼工作列就知道誰快用完了。
+// 系統匣圖示：一家一顆，16×16 裡就看得到「哪一家、用了多少」。
+// 兩種內容：fill＝左到右進度滿版（5 小時大數字）；week＝左邊品牌色柱＋5 小時數字＋底部每週進度條。
+// 品牌色只用在底色與色柱，額度警戒色（綠→黃→橘→紅）只用在進度與高危數字，兩者不混在一起。
+// 自己畫成 PNG（不靠外部圖檔）；以 16×16 的整數格設計，100% 縮放時每個點都落在像素格上。
 "use strict";
 const zlib = require("zlib");
 
-const COLORS = {
-  ok: [16, 185, 129],
-  mid: [234, 179, 8],
-  high: [249, 115, 22],
-  full: [239, 68, 68],
-  none: [148, 163, 184],
-};
-const TRACK = [148, 163, 184];
-
-function level(used) {
-  if (typeof used !== "number" || Number.isNaN(used)) return "none";
-  return used >= 95 ? "full" : used >= 80 ? "high" : used >= 60 ? "mid" : "ok";
-}
-
-// 以 16×16 為基準的座標。
-const BARS = [[1, 5], [6, 10], [11, 15]]; // 三根寬 4 的長條，左右各留 1，條間 1
-const TOP = 1, BOTTOM = 15, RADIUS = 1;
 const VENDORS = ["claude", "codex", "antigravity"];
-const LOGO_SIZES = { small: 4, medium: 5, large: 16 / 3 }; // 小圖邊長（16 格座標）；large＝剛好占滿三分之一寬
-// mode：bars＝三根長條（可加小圖）；focus＝只畫一家（大圖＋數字＋一條橫條）；dual＝雙排，畫兩家（每排小圖＋有顏色的數字）；app＝固定的程式圖示（由主程式處理）
-// focusVendor：focus 要畫哪一家（auto＝最吃緊的那一家）；dualVendors：dual 要畫哪兩家（空陣列＝最吃緊的兩家）
-const DEFAULTS = { mode: "bars", logoPosition: "off", logoSize: "medium", lightTaskbar: false, focusVendor: "auto", dualVendors: [] }; // logoPosition：off／top／bottom
-const MISSING_ALPHA = 0.3; // 沒有數據的那一家：小圖淡淡地放著、長條畫成空的
-
-
-// 3×5 點陣數字；每個字串是 5 列、每列 3 格（# 有色、. 空）
-const DIGITS = {
-  0: ["###", "#.#", "#.#", "#.#", "###"], 1: [".#.", "##.", ".#.", ".#.", "###"], 2: ["###", "..#", "###", "#..", "###"],
-  3: ["###", "..#", ".##", "..#", "###"], 4: ["#.#", "#.#", "###", "..#", "..#"], 5: ["###", "#..", "###", "..#", "###"],
-  6: ["###", "#..", "###", "#.#", "###"], 7: ["###", "..#", ".#.", ".#.", ".#."], 8: ["###", "#.#", "###", "#.#", "###"],
-  9: ["###", "#.#", "###", "..#", "###"], "-": ["...", "...", "###", "...", "..."],
+const BRANDS = {
+  claude: { label: "Claude", dark: [64, 24, 12], strip: [234, 107, 50] },
+  codex: { label: "Codex", dark: [24, 22, 62], strip: [99, 102, 241] },
+  antigravity: { label: "Antigravity", dark: [13, 44, 56], strip: [6, 182, 212] },
 };
+const COLORS = { ok: [34, 197, 94], mid: [234, 179, 8], high: [249, 115, 22], full: [239, 68, 68], none: [148, 163, 184] };
+const NEUTRAL = [22, 26, 30], TRACK = [56, 65, 72], WHITE = [255, 255, 255], INK = [10, 12, 15], DOT = [239, 68, 68];
+const ALERT_AT = 80;
 
 const isKnown = (used) => typeof used === "number" && !Number.isNaN(used);
-
-function insideRoundedRect(x, y, x0, y0, x1, y1, r) {
-  if (x < x0 || x > x1 || y < y0 || y > y1) return false;
-  const cx = x < x0 + r ? x0 + r : x > x1 - r ? x1 - r : x;
-  const cy = y < y0 + r ? y0 + r : y > y1 - r ? y1 - r : y;
-  return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
+// 已用 %：<60 綠、60–80 黃、80–90 橘、≥90 紅。
+function level(used) {
+  if (!isKnown(used)) return "none";
+  return used >= 90 ? "full" : used >= ALERT_AT ? "high" : used >= 60 ? "mid" : "ok";
 }
 
-/** 取樣小圖（雙線性），回傳 [r,g,b,a]（0–255），範圍外回傳 null。u、v 為 0–1。 */
-function sampleLogo(data, size, u, v) {
-  if (u < 0 || v < 0 || u >= 1 || v >= 1) return null;
-  const fx = u * size - 0.5, fy = v * size - 0.5;
-  const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
-  const at = (x, y) => {
-    const i = (Math.min(size - 1, Math.max(0, y)) * size + Math.min(size - 1, Math.max(0, x))) * 4;
-    return [data[i], data[i + 1], data[i + 2], data[i + 3]];
-  };
-  const out = [0, 0, 0, 0];
-  const taps = [[x0, y0, (1 - tx) * (1 - ty)], [x0 + 1, y0, tx * (1 - ty)], [x0, y0 + 1, (1 - tx) * ty], [x0 + 1, y0 + 1, tx * ty]];
-  let alpha = 0;
-  for (const [x, y, w] of taps) {
-    const [r, g, b, a] = at(x, y);
-    out[0] += r * a * w; out[1] += g * a * w; out[2] += b * a * w; alpha += a * w;
-  }
-  if (alpha <= 0) return [0, 0, 0, 0];
-  return [out[0] / alpha, out[1] / alpha, out[2] / alpha, alpha];
+const DIGITS_6x11 = {
+  0: [".####.", "######", "##..##", "##..##", "##..##", "##..##", "##..##", "##..##", "##..##", "######", ".####."],
+  1: ["..##..", ".###..", "####..", "..##..", "..##..", "..##..", "..##..", "..##..", "..##..", "######", "######"],
+  2: [".####.", "######", "##..##", "....##", "...###", "..###.", ".###..", "###...", "##....", "######", "######"],
+  3: [".####.", "######", "....##", "....##", "..###.", "..###.", "....##", "....##", "##..##", "######", ".####."],
+  4: ["...##.", "..###.", ".##.##", "##..##", "##..##", "######", "######", "...##.", "...##.", "...##.", "...##."],
+  5: ["######", "######", "##....", "##....", "#####.", "######", "....##", "....##", "##..##", "######", ".####."],
+  6: [".####.", "######", "##....", "##....", "#####.", "######", "##..##", "##..##", "##..##", "######", ".####."],
+  7: ["######", "######", "....##", "...##.", "...##.", "..##..", "..##..", ".##...", ".##...", ".##...", ".##..."],
+  8: [".####.", "######", "##..##", "##..##", ".####.", ".####.", "##..##", "##..##", "##..##", "######", ".####."],
+  9: [".####.", "######", "##..##", "##..##", "##..##", "######", ".#####", "....##", "....##", "######", ".####."],
+};
+const DIGITS_5x9 = {
+  0: [".###.", "#####", "##.##", "##.##", "##.##", "##.##", "##.##", "#####", ".###."],
+  1: [".##..", "###..", ".##..", ".##..", ".##..", ".##..", ".##..", "#####", "#####"],
+  2: [".###.", "#####", "...##", "..##.", ".##..", "##...", "##...", "#####", "#####"],
+  3: ["####.", "#####", "...##", ".###.", ".###.", "...##", "...##", "#####", "####."],
+  4: ["..###", ".####", "##.##", "##.##", "#####", "#####", "...##", "...##", "...##"],
+  5: ["#####", "#####", "##...", "####.", "#####", "...##", "...##", "#####", "####."],
+  6: [".###.", "#####", "##...", "####.", "#####", "##.##", "##.##", "#####", ".###."],
+  7: ["#####", "#####", "...##", "..##.", "..##.", ".##..", ".##..", ".##..", ".##.."],
+  8: [".###.", "#####", "##.##", ".###.", ".###.", "##.##", "##.##", "#####", ".###."],
+  9: [".###.", "#####", "##.##", "#####", ".####", "...##", "...##", "#####", ".###."],
+};
+const HUNDRED_14x10 = ["##..###...###.", "##.#####.#####", ".#.##.##.##.##", ".#.##.##.##.##", ".#.##.##.##.##", ".#.##.##.##.##", ".#.##.##.##.##", ".#.##.##.##.##", ".#.#####.#####", "###.###...###."];
+const HUNDRED_12x9 = [".#..##...##.", "##.#..#.#..#", ".#.#..#.#..#", ".#.#..#.#..#", ".#.#..#.#..#", ".#.#..#.#..#", ".#.#..#.#..#", ".#.#..#.#..#", "###.##...##."];
+const DASH = ["######", "######"];
+
+function trim(rows) {
+  const columns = [...rows[0]].map((_, c) => rows.some((r) => r[c] === "#"));
+  return rows.map((r) => r.slice(columns.indexOf(true), columns.lastIndexOf(true) + 1));
+}
+/** 把數字排成點陣（# 有色、. 空）；讀不到＝一條短橫線。 */
+function digits(value, font, maxWidth) {
+  if (!isKnown(value)) return DASH;
+  const n = Math.max(0, Math.min(100, Math.round(value)));
+  if (n >= 100) return maxWidth >= 14 ? HUNDRED_14x10 : HUNDRED_12x9;
+  const [a, b] = String(n).split("").map((d) => trim(font[d]));
+  if (!b) return a;
+  const gap = a[0].length + 1 + b[0].length <= maxWidth ? "." : "";
+  return trim(a.map((r, i) => r + gap + b[i]));
 }
 
-/** 雙排要畫哪兩家（回傳兩個家的索引、依 Claude／Codex／Antigravity 的順序）：指定了兩家就照指定；否則取最吃緊的兩家（沒數據的排後面）。 */
-function dualPick(usedList, wanted) {
-  const chosen = Array.isArray(wanted) ? [...new Set(wanted.map((v) => VENDORS.indexOf(v)).filter((i) => i >= 0))] : [];
-  if (chosen.length === 2) return chosen.sort((a, b) => a - b);
-  const ranked = [0, 1, 2].sort((a, b) => {
-    const ka = isKnown(usedList[a]), kb = isKnown(usedList[b]);
-    if (ka !== kb) return ka ? -1 : 1;
-    return ka ? usedList[b] - usedList[a] || a - b : a - b;
-  });
-  return ranked.slice(0, 2).sort((a, b) => a - b);
-}
+// content：fill／week；brandBg：底色用品牌暗色（關掉＝中性深灰）；frame：≥80% 加警戒框；percent：顯示已用或剩餘。
+const DEFAULTS = { content: "fill", brandBg: true, frame: false, percent: "used" };
 
-/** 把要畫的東西排成清單（先出現的先贏）：每一項 hit(x, y) 回傳 [r,g,b,a(0–1)] 或 null。 */
-function layout(usedList, options) {
-  const { mode, logoPosition, logoSize, lightTaskbar, focusVendor, dualVendors } = { ...DEFAULTS, ...options };
-  const logos = require("./logos");
-  const logoItem = (vendorIndex, x0, y0, w, h, dim) => ({
-    hit: (x, y) => {
-      if (x < x0 || x >= x0 + w || y < y0 || y >= y0 + h) return null;
-      const pixel = sampleLogo(logos[VENDORS[vendorIndex]], logos.SIZE, (x - x0) / w, (y - y0) / h);
-      return pixel ? [pixel[0], pixel[1], pixel[2], (pixel[3] / 255) * (dim ? MISSING_ALPHA : 1)] : null;
-    },
-  });
-  const barItems = (x0, x1, top, bottom, fillTop, color) => [
-    { hit: (x, y) => (y >= fillTop && insideRoundedRect(x, y, x0, top, x1, bottom, RADIUS) ? [...color, 1] : null) },
-    { hit: (x, y) => (insideRoundedRect(x, y, x0, top, x1, bottom, RADIUS) ? [...TRACK, 0.5] : null) },
-  ];
-  const items = [];
+/** row：{ vendor, short, week }（已用 %，讀不到為 null）。回傳 (x, y) → [r,g,b,a(0–1)]，座標為 16×16 格。 */
+function painter(row, options) {
+  const { content, brandBg, frame, percent } = { ...DEFAULTS, ...options };
+  const brand = BRANDS[row.vendor];
+  // 沒有 5 小時額度的方案（例如只有每週或每月）：大數字改放長週期的那一個。
+  const main = isKnown(row.short) ? row.short : row.week;
+  const show = (used) => (isKnown(used) ? Math.max(0, Math.min(100, percent === "left" ? 100 - used : used)) : null);
+  const ground = brandBg ? brand.dark : NEUTRAL;
+  const worst = Math.max(isKnown(row.short) ? row.short : 0, isKnown(row.week) ? row.week : 0);
+  const mix = (under, over, alpha) => under.map((v, i) => v + (over[i] - v) * alpha);
+  const at = (rows, x, y) => rows[y]?.[x] === "#";
+  let inside;
 
-  if (mode === "focus") {
-    // 只畫一家（預設最吃緊的那一家，也可以指定）：左上大圖、右邊兩位數字（已用 %）、下面一條粗橫條（寬度＝已用比例、顏色＝狀況）。
-    // 全部以 16×16 的整數格設計，100% 縮放（16 像素）下每個點都落在像素格上，才看得清楚。
-    // 指定的那一家沒有數據時：還是畫那一家的淡淡小圖＋「--」，不要偷偷換成別家。
-    let best = VENDORS.indexOf(focusVendor);
-    if (best < 0) usedList.forEach((used, i) => { if (isKnown(used) && (best < 0 || used > usedList[best])) best = i; });
-    const known = best >= 0 && isKnown(usedList[best]);
-    const used = known ? Math.min(100, Math.max(0, usedList[best])) : 0;
-    const ink = lightTaskbar ? [31, 41, 55] : [248, 250, 252];
-    items.push(logoItem(best >= 0 ? best : 0, 0, 0, 8, 8, !known));
-    const text = known ? String(Math.min(99, Math.round(used))) : "--";
-    const digits = text.split("");
-    const width = digits.length * 3 + (digits.length - 1); // 兩位數＝7 格；一位數靠右對齊
-    let x = 16 - width;
-    for (const digit of digits) {
-      const left = x; // 迴圈裡的 x 會一直變，先固定這一位數字的左邊位置
-      DIGITS[digit].forEach((row, dy) => [...row].forEach((cell, dx) => {
-        if (cell === "#") items.push({ hit: (px, py) => (px >= left + dx && px < left + dx + 1 && py >= 2 + dy && py < 3 + dy ? [...ink, known ? 1 : 0.55] : null) });
-      }));
-      x += 4;
-    }
-    const x0 = 0, x1 = 16, y0 = 9, y1 = 16;
-    const fillRight = known ? x0 + Math.max(2, (used / 100) * (x1 - x0)) : x0;
-    if (known) items.push({ hit: (px, py) => (px < fillRight && insideRoundedRect(px, py, x0, y0, x1, y1, 1.2) ? [...COLORS[level(used)], 1] : null) });
-    items.push({ hit: (px, py) => (insideRoundedRect(px, py, x0, y0, x1, y1, 1.2) ? [...TRACK, known ? 0.5 : 0.6] : null) });
-    return items;
-  }
-
-  if (mode === "dual") {
-    // 雙排：兩家各一排（每排高 7 格）。左邊 7×7 小圖，右邊兩位數字（已用 %），數字的顏色＝狀況，掃一眼就知道哪家快滿。
-    const picks = dualPick(usedList, dualVendors);
-    const ink = lightTaskbar ? [31, 41, 55] : [248, 250, 252];
-    picks.forEach((vendorIndex, row) => {
-      const top = row === 0 ? 0 : 9;
-      const used = usedList[vendorIndex];
-      const known = isKnown(used);
-      items.push(logoItem(vendorIndex, 0, top, 7, 7, !known));
-      const digits = (known ? String(Math.min(99, Math.round(Math.max(0, used)))) : "--").split("");
-      const color = known ? COLORS[level(used)] : ink;
-      const width = digits.length * 3 + (digits.length - 1);
-      let x = 16 - width;
-      for (const digit of digits) {
-        const left = x;
-        DIGITS[digit].forEach((cells, dy) => [...cells].forEach((cell, dx) => {
-          if (cell === "#") items.push({ hit: (px, py) => (px >= left + dx && px < left + dx + 1 && py >= top + 1 + dy && py < top + 2 + dy ? [...color, known ? 1 : 0.55] : null) });
-        }));
-        x += 4;
+  if (content === "week") {
+    const glyph = digits(show(main), DIGITS_5x9, 12);
+    const x0 = 4 + Math.floor((12 - glyph[0].length) / 2), y0 = glyph === DASH ? 6 : 2;
+    const week = show(row.week), fill = week > 0 ? Math.max(1, Math.round((12 * week) / 100)) : 0;
+    const ink = isKnown(main) && main >= ALERT_AT ? COLORS[level(main)] : WHITE;
+    inside = (x, y) => {
+      if (x < 3) return brand.strip;
+      if (at(glyph, Math.floor(x) - x0, Math.floor(y) - y0)) return glyph === DASH ? mix(ground, ink, 0.6) : ink;
+      if (x >= 4 && y >= 13) return x < 4 + fill ? COLORS[level(row.week)] : TRACK;
+      return ground;
+    };
+  } else {
+    const value = show(main), fill = isKnown(value) ? Math.round((16 * value) / 100) : 0;
+    const glyph = digits(value, DIGITS_6x11, 14);
+    const x0 = Math.floor((16 - glyph[0].length) / 2), y0 = Math.floor((16 - glyph.length) / 2);
+    inside = (x, y) => {
+      const cx = Math.floor(x) - x0, cy = Math.floor(y) - y0;
+      let color = ground;
+      if (x < fill) {
+        color = mix(color, COLORS[level(main)], 0.72);
+        if (fill < 16 && x >= fill - 1) color = mix(color, WHITE, 0.45);
       }
-    });
-    return items;
+      if (!brandBg && y < 2) color = brand.strip; // 中性底時用頂端一條細線認品牌
+      if (at(glyph, cx, cy)) return glyph === DASH ? mix(color, WHITE, 0.6) : WHITE;
+      if (at(glyph, cx - 1, cy) || at(glyph, cx + 1, cy) || at(glyph, cx, cy - 1) || at(glyph, cx, cy + 1)) return mix(color, INK, 0.82);
+      return color;
+    };
   }
 
-  const withLogos = logoPosition !== "off";
-  const L = LOGO_SIZES[logoSize] || LOGO_SIZES.medium;
-  const barTop = withLogos && logoPosition === "top" ? TOP + L + 1 : TOP;
-  const barBottom = withLogos && logoPosition === "bottom" ? BOTTOM - L - 1 : BOTTOM;
-  const logoTop = logoPosition === "top" ? TOP : BOTTOM - L;
-  BARS.forEach(([x0, x1], i) => {
-    const used = usedList[i];
-    const cx = (16 / 6) * (2 * i + 1);
-    if (withLogos) items.push(logoItem(i, cx - L / 2, logoTop, L, L, !isKnown(used)));
-    // 沒有數據：長條照樣畫，只是空的（只有淡淡的底），表示「還沒連線」，而不是留一片空白
-    const height = isKnown(used) ? Math.max(2, Math.round((Math.min(100, Math.max(0, used)) / 100) * (barBottom - barTop))) : 0;
-    items.push(...barItems(x0, x1, barTop, barBottom, barBottom - height, isKnown(used) ? COLORS[level(used)] : TRACK));
-  });
-  return items;
+  const alert = frame && worst >= ALERT_AT ? COLORS[level(worst)] : null;
+  const R = 2;
+  return (x, y) => {
+    if (alert) {
+      if (x >= 13 && y < 3) return [...DOT, 1];
+      if (x < 1 || x >= 15 || y < 1 || y >= 15) return [...alert, 1];
+    }
+    const cx = x < R ? R : x > 16 - R ? 16 - R : x, cy = y < R ? R : y > 16 - R ? 16 - R : y;
+    if ((x - cx) ** 2 + (y - cy) ** 2 > R * R) return [0, 0, 0, 0];
+    return [...inside(x, y), 1];
+  };
 }
 
-/** usedList：最多三個數字（或 null）。options：{ mode, logoPosition, logoSize }。回傳 size×size 的 RGBA 像素。 */
-function pixels(size, usedList, options = {}) {
-  const items = layout(usedList, options);
+/** 回傳 size×size 的 RGBA 像素。 */
+function pixels(size, row, options = {}) {
+  const paint = painter(row, options);
   const out = Buffer.alloc(size * size * 4);
-  const SS = 4; // 每個像素取 4×4 個樣本做邊緣平滑
-  const samples = SS * SS;
+  const SS = 4, samples = SS * SS; // 每個像素取 4×4 個樣本做邊緣平滑
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
-      let sumA = 0, sumR = 0, sumG = 0, sumB = 0;
+      let a = 0, r = 0, g = 0, b = 0;
       for (let sy = 0; sy < SS; sy++) {
         for (let sx = 0; sx < SS; sx++) {
-          const x = ((px + (sx + 0.5) / SS) / size) * 16, y = ((py + (sy + 0.5) / SS) / size) * 16;
-          for (const item of items) {
-            const c = item.hit(x, y);
-            if (!c || c[3] <= 0) continue;
-            sumA += c[3]; sumR += c[0] * c[3]; sumG += c[1] * c[3]; sumB += c[2] * c[3];
-            break;
-          }
+          const c = paint(((px + (sx + 0.5) / SS) / size) * 16, ((py + (sy + 0.5) / SS) / size) * 16);
+          a += c[3]; r += c[0] * c[3]; g += c[1] * c[3]; b += c[2] * c[3];
         }
       }
-      if (sumA <= 0) continue;
+      if (a <= 0) continue;
       const base = (py * size + px) * 4;
-      out[base] = Math.round(sumR / sumA);
-      out[base + 1] = Math.round(sumG / sumA);
-      out[base + 2] = Math.round(sumB / sumA);
-      out[base + 3] = Math.round((sumA / samples) * 255);
+      out[base] = Math.round(r / a);
+      out[base + 1] = Math.round(g / a);
+      out[base + 2] = Math.round(b / a);
+      out[base + 3] = Math.round((a / samples) * 255);
     }
   }
   return out;
@@ -235,6 +189,6 @@ function encodePng(size, rgba) {
 }
 
 /** 一張系統匣圖示的 PNG。 */
-const png = (size, usedList, options) => encodePng(size, pixels(size, usedList, options));
+const png = (size, row, options) => encodePng(size, pixels(size, row, options));
 
-module.exports = { png, pixels, level, dualPick, COLORS, LOGO_SIZES, DEFAULTS, VENDORS, isKnown };
+module.exports = { png, pixels, level, isKnown, digits, BRANDS, COLORS, DEFAULTS, VENDORS, ALERT_AT };
