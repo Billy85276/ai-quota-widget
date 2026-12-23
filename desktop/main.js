@@ -149,6 +149,11 @@ function logError(where, error) {
   try { fs.appendFileSync(path.join(app.getPath("userData"), "error.log"), `${new Date().toISOString()} ${where}: ${error?.stack || error}
 `); } catch {}
 }
+// 開啟與結束都記一筆：程式「自己不見」時，有「開啟」沒有「結束」就代表是被外部關掉的。
+function logLife(event) {
+  try { fs.appendFileSync(path.join(app.getPath("userData"), "app.log"), `${new Date().toISOString()} ${event}
+`); } catch {}
+}
 process.on("uncaughtException", (error) => logError("uncaught", error));
 process.on("unhandledRejection", (error) => logError("rejection", error));
 
@@ -156,9 +161,10 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", openPanel);
   app.on("window-all-closed", () => {});
-  app.on("before-quit", () => { quitting = true; });
+  app.on("before-quit", () => { quitting = true; logLife("quit"); });
   app.whenReady().then(async () => {
     app.setAppUserModelId("app.aiquota.desktop");
+    logLife(`start ${app.getVersion()}`);
     loadTraySettings();
     service = createService(app.getPath("userData"), showInTray, { safeStorage, openExternal: (url) => shell.openExternal(url) });
     try { await startServer(service, webDir); }

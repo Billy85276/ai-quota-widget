@@ -34,6 +34,8 @@ const localBackend = {
   change: (body) => requestJson("/api/accounts", { method: "POST", headers: { "content-type": "application/json", "x-aiq": "1" }, body: JSON.stringify(body) }),
   add(vendor) { return this.change({ op: "add", vendor }); },
   remove(id) { return this.change({ op: "remove", id }); },
+  login(id) { return this.change({ op: "login", id }); },
+  install(vendor) { return this.change({ op: "install", vendor }); },
 };
 
 // ---------- web ----------

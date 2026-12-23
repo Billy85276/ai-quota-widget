@@ -11,6 +11,8 @@ const PORT = 47831;
 const SITE = "https://ai-quota-widget-livid.vercel.app";
 const FILES = { "/": "index.html", "/index.html": "index.html", "/app.css": "app.css", "/app.js": "app.js", "/backend.js": "backend.js", "/themes.js": "themes.js", "/icon.png": "icon.png", "/manifest.webmanifest": "manifest.webmanifest" };
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+// 指令工具的官方安裝說明（按『安裝教學』時用預設瀏覽器開啟，不代為下載執行）。
+const INSTALL_PAGES = { claude: "https://code.claude.com/docs/en/setup", codex: "https://developers.openai.com/codex/cli" };
 const DEFAULTS = ["claude", "codex", "antigravity"].map((vendor) => ({ id: vendor, vendor, dir: null }));
 
 function createStore(dataDir) {
@@ -44,7 +46,7 @@ function createService(dataDir, onUpdate = () => {}, options = {}) {
       last.set(account.id, { id: account.id, vendor: account.vendor, ...quota, fetchedAt: Date.now() });
     } catch (error) {
       // 失敗時保留上次的數字，只標示錯誤；沒讀到的欄位不當成 0。needLogin 讓畫面顯示「登入」按鈕。
-      last.set(account.id, { ...placeholder(account), error: error.message, needLogin: Boolean(error.needLogin) });
+      last.set(account.id, { ...placeholder(account), error: error.message, needLogin: Boolean(error.needLogin), needInstall: Boolean(error.needInstall) });
     }
   }
 
@@ -96,6 +98,20 @@ function createService(dataDir, onUpdate = () => {}, options = {}) {
       return { message: "已移除" };
     }
     if (body.op === "add" && body.vendor === "antigravity") return addAntigravity(list);
+    if (body.op === "login") {
+      const account = list.find((a) => a.id === body.id);
+      if (!account) throw new Error("找不到這個帳號");
+      if (account.vendor === "antigravity") return addAntigravity(list);
+      try { (options.openLogin || readers.openLogin)(account.vendor, account.dir); }
+      catch (error) { return { message: error.message }; }
+      readAt = 0;
+      return { message: "已開啟登入視窗：在跳出的瀏覽器完成授權，這個面板會自動重新讀取。" };
+    }
+    if (body.op === "install" && INSTALL_PAGES[body.vendor]) {
+      options.openExternal?.(INSTALL_PAGES[body.vendor]);
+      readAt = 0;
+      return { message: "已開啟官方安裝說明。安裝完成後回來按『重新偵測』。" };
+    }
     if (body.op === "add" && ["claude", "codex", "antigravity"].includes(body.vendor)) {
       // 該服務還沒有任何帳號：沿用這台電腦原本的 CLI 登入；否則開新資料夾另外登入。
       const first = !list.some((a) => a.vendor === body.vendor);

@@ -26,7 +26,8 @@ test("Antigravity 信箱從官方紀錄檔取得", () => {
 });
 
 test("沒登入要說沒登入，不回 0", () => {
-  assert.throws(() => parseClaudeUsage("Please log in"), /尚未登入/);
+  assert.throws(() => parseClaudeUsage("Please log in"), (e) => e.needLogin === true && /尚未登入/.test(e.message));
+  assert.throws(() => parseClaudeUsage("Failed to authenticate: OAuth session expired and could not be refreshed"), (e) => e.needLogin === true);
 });
 
 test("Antigravity：Gemini 組在前，缺的欄位是 null", () => {

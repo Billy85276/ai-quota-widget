@@ -95,6 +95,16 @@ function rowsFor(vendor) {
   return list.sort((a, b) => (a.id === prefs.primary[vendor] ? -1 : b.id === prefs.primary[vendor] ? 1 : 0));
 }
 
+// 讀取失敗時的處理按鈕（只有桌面版／本機頁面能操作這台電腦的指令工具）。
+function fixButtons(vendor, row) {
+  if (backend.kind !== "local" || !row.error) return "";
+  const primary = row.needInstall ? `<button class="login" data-install="${vendor}">安裝教學</button>`
+    : !row.needLogin ? ""
+    : vendor === "antigravity" ? `<button class="login" data-add="${vendor}">登入</button>`
+    : `<button class="login" data-login="${row.id}">重新登入</button>`;
+  return `${primary}<button class="link" data-retry>重新偵測</button>`;
+}
+
 function card(vendor, wide) {
   const meta = VENDORS[vendor], list = rowsFor(vendor), main = list[0];
   const head = (a, extra = "") => `<div class="who">${getVendorIconSVG(meta.icon, 21)}<div class="id"><div class="title">${meta.label}${a ? planBadge(a) : ""}</div>${a?.email ? `<div class="mail" title="${esc(a.email)}">${esc(a.email)}</div>` : ""}</div>${extra}</div>`;
@@ -108,8 +118,8 @@ function card(vendor, wide) {
   const chip = extras.length ? `<button class="more" data-open="${vendor}">${open ? "收合" : "+" + extras.length}</button>` : "";
   const next = [main.short, main.long].map((c) => c.resetAt).find((t) => t > Date.now());
   const foot = wide ? "" : `<div class="foot"><span class="rs">${next ? "重置 " + clock(next) : ""}</span>${chip}</div>`;
-  const subs = open ? extras.map((x) => `<div class="sub"${x.id ? ` data-primary="${vendor}:${x.id}" title="點一下設為主帳號"` : ""}><div class="item"><span class="mail">${esc(x.label)}</span>${x.plan}</div>${bars(x.pool, x.row, wide)}${x.row.error && x.id ? `<div class="err">${esc(x.row.error)}</div>` : ""}</div>`).join("") : "";
-  const loginBtn = main.needLogin && backend.kind === "local" ? `<button class="login" data-add="${vendor}">登入</button>` : "";
+  const subs = open ? extras.map((x) => `<div class="sub"${x.id ? ` data-primary="${vendor}:${x.id}" title="點一下設為主帳號"` : ""}><div class="item"><span class="mail">${esc(x.label)}</span>${x.plan}</div>${bars(x.pool, x.row, wide)}${x.row.error && x.id ? `<div class="err">${esc(x.row.error)}</div>${fixButtons(vendor, x.row)}` : ""}</div>`).join("") : "";
+  const loginBtn = fixButtons(vendor, main);
   return `<div class="card">${head(main, wide ? chip : "")}${bars(main, main, wide)}${main.error ? `<div class="err">${esc(main.error)}</div>` : ""}${loginBtn}${foot}${subs}</div>`;
 }
 
@@ -145,7 +155,7 @@ function tile(vendor) {
   }
   const w = worst(main), next = nextReset(main), n = list.length - 1;
   const chip = n > 0 ? `<button class="more" data-open="${vendor}">${prefs.open[vendor] ? "收合" : "+" + n}</button>` : "";
-  const loginBtn = main.needLogin && backend.kind === "local" ? `<button class="login" data-add="${vendor}">登入</button>` : "";
+  const loginBtn = fixButtons(vendor, main);
   const nothing = empty(main, main) && !main.error ? `<div class="err">${main.fetchedAt ? "官方沒有回報用量" : "尚未連線"}</div>` : "";
   return `<div class="tile">${tileHead(meta, main)}${bigNum(w)}${bar("5h", main.short, main)}${bar(longLabel(main), main.long, main)}${nothing}${main.error ? `<div class="err">${esc(main.error)}</div>` : ""}${loginBtn}<div class="foot"><span class="rs">${next ? "重置 " + clock(next) : ""}</span>${chip}</div></div>`;
 }
@@ -187,7 +197,7 @@ function miniWide(vendor) {
     return `<div class="tile mini-wide">${tileHead(meta, null)}<div class="err">${lr.msg}</div><button class="login" data-add="${vendor}">${lr.btn}</button></div>`;
   }
   const bs = (prefs.miniBars !== "week" ? bar("5h", main.short, main, true) : "") + (prefs.miniBars !== "five" ? bar(longLabel(main), main.long, main, true) : "");
-  return `<div class="tile mini-wide">${tileHead(meta, main)}${bs}${main.error ? `<div class="err">${esc(main.error)}</div>` : ""}</div>`;
+  return `<div class="tile mini-wide">${tileHead(meta, main)}${bs}${main.error ? `<div class="err">${esc(main.error)}</div>` : ""}${fixButtons(vendor, main)}</div>`;
 }
 
 // 迷你：三行文字（舊版樣式），每家一行：圖示、5h xx%、週 xx%（一律兩個都顯示，不受「長條」選項影響）。
@@ -335,6 +345,28 @@ async function add(vendor) {
   return connectDesktop();
 }
 
+// 開了登入視窗或安裝說明之後，每 10 秒重讀一次，該帳號恢復就停（最多 5 分鐘）。
+let fixTimer = 0;
+function watchFix(vendor) {
+  clearInterval(fixTimer);
+  const until = Date.now() + 5 * 60e3;
+  fixTimer = setInterval(async () => {
+    await load(true);
+    if (Date.now() > until || rowsFor(vendor).every((row) => !row.error)) clearInterval(fixTimer);
+  }, 10e3);
+}
+
+async function fix(action, key, vendor) {
+  try {
+    const reply = await backend[action](key);
+    dialog(`<h3>${action === "login" ? "重新登入" : "安裝指令工具"}</h3><p>${esc(reply.message)}</p><div class="actions"><button data-close class="primary">知道了</button></div>`);
+    watchFix(vendor);
+  } catch (error) {
+    failure = "操作失敗：" + error.message;
+    render();
+  }
+}
+
 function connectDesktop() {
   const box = dialog(`<h3>連接這台電腦的桌面版</h3><p>在同一台電腦開著「AI 額度」桌面版時，本頁可以向它讀取三家的額度（Antigravity 只能用這個方式）。瀏覽器詢問是否允許存取本機網路時，請按允許。</p><div class="actions"><button data-close>取消</button><button class="primary" id="bridge">連接桌面版</button></div><p class="note" id="result"></p>`);
   box.querySelector("#bridge").onclick = async () => {
@@ -401,6 +433,9 @@ document.addEventListener("click", async (event) => {
   if (target.id === "pinBtn") { pinned = !pinned; desktop?.pin(pinned); return target.classList.toggle("on", pinned); }
   if (target.id === "connect") return connectDesktop();
   if (d.add) return add(d.add);
+  if (d.login) return fix("login", d.login, accounts.find((x) => x.id === d.login)?.vendor);
+  if (d.install) return fix("install", d.install, d.install);
+  if ("retry" in d) return load(true);
   if (d.remove) {
     if (backend.kind === "demo") return demoNotice();
     if (!confirm("移除這個帳號？")) return;

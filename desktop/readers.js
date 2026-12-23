@@ -22,9 +22,13 @@ function findExe(name) {
   let found = [];
   try { found = execFileSync("where.exe", [name], { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }).split(/\r?\n/); } catch { /* 不在 PATH */ }
   const hit = [...found, ...extra].find((p) => p && /\.(exe|cmd|bat)$/i.test(p) && fs.existsSync(p));
-  if (!hit) throw Object.assign(new Error(name === "agy" ? "尚未登入 Antigravity：請在面板按『登入』" : `這台電腦找不到 ${name} 指令，請先安裝官方 CLI`), name === "agy" ? { needLogin: true } : {});
+  if (!hit) throw Object.assign(new Error(name === "agy" ? "尚未登入 Antigravity：請在面板按『登入』" : `這台電腦找不到 ${name} 指令工具，按『安裝教學』裝好後再按『重新偵測』`), name === "agy" ? { needLogin: true } : { needInstall: true });
   return hit;
 }
+
+// 指令工具自己的登入和桌面 App 的登入是分開的：App 能用，這裡的登入一樣可能過期。
+const loginError = (tool) => Object.assign(new Error(`${tool} 指令工具的登入已過期或尚未登入（和桌面 App 的登入分開），請按『重新登入』`), { needLogin: true });
+const AUTH_FAILED = /log ?in|not logged|failed to authenticate|oauth|session expired/i;
 
 // 其他工具注入的環境變數會讓 CLI 改用別的登入，讀到的就不是這台電腦的帳號。
 function cleanEnv(extra = {}) {
@@ -79,7 +83,7 @@ function parseClaudeUsage(text) {
     return m ? cell(Number(m[1]), parseReset(m[2])) : cell();
   };
   const short = read("Current session"), long = read("Current week \\(all models\\)");
-  if (short.used === null && long.used === null) throw new Error(/log ?in|not logged/i.test(text) ? "Claude CLI 尚未登入" : "讀不到 Claude 的用量文字");
+  if (short.used === null && long.used === null) throw AUTH_FAILED.test(text) ? loginError("Claude") : new Error("讀不到 Claude 的用量文字");
   return { short, long };
 }
 
@@ -89,7 +93,7 @@ async function readClaude(dir) {
   const status = await run(exe, ["auth", "status"], env);
   let who = {};
   try { who = JSON.parse(status.out); } catch { /* 舊版輸出非 JSON */ }
-  if (who.loggedIn === false) throw new Error("Claude CLI 尚未登入");
+  if (who.loggedIn === false) throw loginError("Claude");
   let reply = await run(exe, ["-p", "/usage", "--output-format", "json", "--no-session-persistence"], env);
   if (reply.code !== 0 && /unknown option/i.test(reply.err)) reply = await run(exe, ["-p", "/usage", "--output-format", "json"], env);
   let text = "";
@@ -127,7 +131,7 @@ function readCodex(dir) {
         if (message.id === 1) { send({ method: "initialized" }); send({ id: 2, method: "account/read", params: {} }); }
         if (message.id === 2) { email = message.result?.account?.email || ""; send({ id: 3, method: "account/rateLimits/read" }); }
         if (message.id === 3) {
-          if (message.error) return finish(new Error(/auth/i.test(message.error.message) ? "Codex CLI 尚未登入" : message.error.message));
+          if (message.error) return finish(/auth/i.test(message.error.message) ? loginError("Codex") : new Error(message.error.message));
           limits = message.result.rateLimits;
           finish();
         }
@@ -180,7 +184,8 @@ function hasAgy() {
 function openLogin(vendor, dir) {
   const exe = findExe({ claude: "claude", codex: "codex", antigravity: "agy" }[vendor]);
   const args = { claude: ["auth", "login"], codex: ["login"], antigravity: agyArgs(dir) }[vendor];
-  const env = vendor === "claude" ? cleanEnv({ CLAUDE_CONFIG_DIR: dir }) : vendor === "codex" ? cleanEnv({ CODEX_HOME: dir }) : agyEnv(dir);
+  // dir 是 null＝這台電腦的主帳號：不能把 null 塞進環境變數（會變成字串 "null"）。
+  const env = vendor === "claude" ? cleanEnv(dir ? { CLAUDE_CONFIG_DIR: dir } : {}) : vendor === "codex" ? cleanEnv(dir ? { CODEX_HOME: dir } : {}) : agyEnv(dir);
   const command = [exe, ...args].map((a) => `"${a}"`).join(" ");
   spawn(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", `start "AI Quota ${vendor} login" cmd /k "${command}"`], { env, cwd: workDir(), windowsVerbatimArguments: true, detached: true, stdio: "ignore" }).unref();
 }
