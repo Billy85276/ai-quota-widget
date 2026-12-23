@@ -28,7 +28,8 @@ test("claude 逾時不馬上砍，讓它跑完；跑完前不再開第二個", a
   await assert.rejects(run(process.execPath, ["-e", ""], env, options), /還沒結束/);
   await sleep(1500);
   assert.ok(fs.existsSync(job.file));
-  assert.strictEqual((await run(process.execPath, ["-e", ""], env, options)).code, 0);
+  // 這一次要它跑完：電腦忙的時候開程序超過 0.1 秒，不能用上面那個短的逾時。
+  assert.strictEqual((await run(process.execPath, ["-e", ""], env, { ...options, soft: 5000 })).code, 0);
 });
 
 test("登入失敗重試一次；其他錯誤不重試", async () => {
