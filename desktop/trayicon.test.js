@@ -45,15 +45,25 @@ test("關掉品牌底色：改中性底，頂端留一條品牌色", () => {
   assert.ok(near(at(icon, 1, 15 - 1), [22, 26, 30]));
 });
 
-test("加每週：左邊品牌色柱、底部每週進度條、5 小時高危時數字變色", () => {
-  const icon = pixels(16, row("codex", 95, 50), { content: "week", brandBg: false });
+test("加每週：左邊品牌色柱、底部每週進度條", () => {
+  const icon = pixels(16, row("codex", 0, 50), { content: "week", brandBg: false });
   assert.ok(near(at(icon, 1, 8), BRANDS.codex.strip), "色柱");
   assert.ok(near(at(icon, 5, 14), COLORS.ok), "每週 50% 的左半是綠色");
   assert.ok(near(at(icon, 14, 14), [56, 65, 72]), "右半是空軌");
-  let red = 0;
-  for (let y = 2; y < 11; y++) for (let x = 4; x < 16; x++) if (near(at(icon, x, y), COLORS.full)) red++;
-  assert.ok(red > 20, "數字是紅色");
   assert.ok(near(at(pixels(16, row("codex", 1, 1), { content: "week" }), 4, 14), COLORS.ok), "1% 也看得到一格");
+});
+
+test("加每週：背景仍然由左到右跟著 5 小時跑，不受每週影響", () => {
+  const ground = [22, 26, 30], options = { content: "week", brandBg: false };
+  // 第 0 列沒有數字：數有顏色的格子就是 5 小時的長度（4–15 共 12 格）。
+  const filled = (short, week, more) => { const icon = pixels(16, row("claude", short, week), { ...options, ...more }); let n = 0; for (let x = 4; x < 16; x++) if (!near(at(icon, x, 0), ground, 6) && at(icon, x, 0)[3] === 255) n++; return n; };
+  const wide = [0, 10, 25, 50, 75].map((short) => filled(short, 74));
+  assert.deepEqual(wide, [0, 1, 3, 6, 9]);
+  assert.deepEqual([0, 10, 25, 50, 75].map((short) => filled(short, 0)), wide, "每週是多少都一樣");
+  assert.equal(filled(25, 74, { percent: "left" }), 9, "顯示剩餘時改填剩餘的長度");
+  const tone = (short) => at(pixels(16, row("claude", short, 5), options), 4, 0), want = (c) => ground.map((v, i) => v + (c[i] - v) * 0.66);
+  assert.ok(near(tone(30), want(COLORS.ok)) && near(tone(65), want(COLORS.mid)) && near(tone(83), want(COLORS.high)) && near(tone(95), want(COLORS.full)), "顏色跟著 5 小時分級");
+  assert.ok(near(at(pixels(16, row("claude", null, null), options), 4, 0), ground), "讀不到就不填");
 });
 
 test("警戒框：80% 起才出現，任一額度超過就算", () => {

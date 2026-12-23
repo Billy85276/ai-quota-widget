@@ -29,6 +29,7 @@ function createService(dataDir, onUpdate = () => {}, options = {}) {
   const hasAgy = options.hasAgy || readers.hasAgy;
   let loginSeq = 0;
   const last = new Map();
+  const reading = new Set(); // 正在讀的帳號；面板用它顯示「讀取額度中 1/3」
   let running = null, readAt = 0;
 
   const placeholder = (a) => last.get(a.id) || { id: a.id, vendor: a.vendor, name: { claude: "Claude", codex: "Codex", antigravity: "Antigravity" }[a.vendor], short: { used: null, resetAt: null }, long: { used: null, resetAt: null }, longKind: "week", pools: [], fetchedAt: null };
@@ -40,12 +41,15 @@ function createService(dataDir, onUpdate = () => {}, options = {}) {
     throw Object.assign(new Error("尚未登入 Antigravity：請在面板按『登入』"), { needLogin: true });
   }
 
+  const READ_LIMIT = options.readLimit || 270e3; // 保險：任何一家的讀取卡死，都不能讓之後的讀取全部跟著停擺
+  const capped = (work) => { let timer; return Promise.race([work, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("讀取太久沒有回應，先跳過這次")), READ_LIMIT); })]).finally(() => clearTimeout(timer)); };
+
   async function readOne(account) {
     const began = Date.now();
     // options.diag：故障記錄（沒勾選時它自己什麼都不寫）。
     const note = (event, text) => options.diag?.(event, `${account.vendor} ${Date.now() - began}ms ${text}${account.vendor === "claude" ? `；登入檔最後更新 ${readers.loginStamp(account.dir)}` : ""}`);
     try {
-      const quota = account.vendor === "antigravity" ? await readAntigravity(account) : await readers.read[account.vendor](account.dir, (why) => note("登入失敗，重試一次", why));
+      const quota = await capped(account.vendor === "antigravity" ? readAntigravity(account) : (options.read || readers.read)[account.vendor](account.dir, (why) => note("登入失敗，重試一次", why)));
       last.set(account.id, { id: account.id, vendor: account.vendor, ...quota, fetchedAt: Date.now() });
       note("讀取成功", `5h=${quota.short?.used} 週=${quota.long?.used}`);
     } catch (error) {
@@ -55,17 +59,21 @@ function createService(dataDir, onUpdate = () => {}, options = {}) {
     }
   }
 
+  // 每讀完一家就先送出去，不用等最慢的那一家。沒按重新整理時，2 分鐘內不重讀；連按則沿用進行中或剛完成的結果。
   function quota(force) {
-    // 30 秒防抖：連按刷新沿用進行中或剛完成的結果。
-    if (!running && (!readAt || (force ? Date.now() - readAt > 5e3 : Date.now() - readAt > 30e3))) {
-      running = Promise.all(store.load().map(readOne)).then(() => { readAt = Date.now(); }).finally(() => { running = null; onUpdate(snapshot()); });
+    if (!running && (!readAt || Date.now() - readAt > (force ? 1500 : 120e3))) {
+      const list = store.load();
+      for (const a of list) reading.add(a.id);
+      const one = (a) => readOne(a).finally(() => { reading.delete(a.id); if (reading.size) onUpdate(snapshot()); });
+      running = Promise.all(list.map(one)).then(() => { readAt = Date.now(); }).finally(() => { running = null; onUpdate(snapshot()); });
+      onUpdate(snapshot());
     }
     return (running || Promise.resolve()).then(snapshot);
   }
-  const snapshot = () => ({ accounts: store.load().map(placeholder), updatedAt: readAt });
+  const snapshot = () => ({ accounts: store.load().map(placeholder), updatedAt: readAt, reading: [...reading] });
 
   // 登入完成後立刻重讀；若剛好有一輪讀取在跑，等它結束再讀一次，免得被舊結果蓋掉。
-  const refreshNow = () => { readAt = 0; return running ? running.then(() => quota(true)) : quota(true); };
+  const refreshNow = () => { const again = () => { readAt = 0; return quota(true); }; return running ? running.then(again) : again(); };
 
   // Antigravity 登入：本機接 Google OAuth 回呼，成功後把更新權杖加密存起來。
   async function addAntigravity(list) {
@@ -155,7 +163,9 @@ function startServer(service, webDir, port = PORT) {
       if (url.pathname.startsWith("/api/")) {
         if (!own && !bridge) return json(403, { error: "forbidden" });
         if (req.method === "GET" && url.pathname === "/api/quota") {
-          const data = await service.quota(url.searchParams.has("force"));
+          // now：面板用的，立刻回目前的數字與還在讀的帳號，再回來問進度；沒帶就等全部讀完（公開網站借資料）。
+          const work = service.quota(url.searchParams.has("force"));
+          const data = url.searchParams.has("now") ? service.snapshot() : await work;
           // 公開網站（使用者按了「連接桌面版」）借到的同樣只有百分比、時間和遮蔽過的名稱。
           return json(200, data);
         }

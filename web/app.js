@@ -178,7 +178,8 @@ function pcCard(vendor) {
   const chip = extras.length ? `<button class="more" data-open="${vendor}">${open ? "收合" : `另外 ${extras.length} 組`}</button>` : "";
   const subs = open ? extras.map((x) => `<div class="sub"${x.id ? ` data-primary="${vendor}:${x.id}" title="點一下設為主帳號"` : ""}><div class="item"><span class="mail">${esc(x.label)}</span>${x.plan}</div>${pcBars(x.pool, x.row)}${x.row.error && x.id ? `<div class="err">${esc(x.row.error)}</div>${fixButtons(vendor, x.row)}` : ""}</div>`).join("") : "";
   const nothing = empty(main, main) && !main.error ? `<div class="err">${main.fetchedAt ? "官方沒有回報用量" : "讀取中…"}</div>` : "";
-  const when = main.fetchedAt ? `${main.error ? "上次讀到" : "更新於"} ${clock(main.fetchedAt)}` : "";
+  const wait = !isReading(main.id) ? "" : working() ? "，重讀中…" : "，這家還沒回應，讀到會自動換上";
+  const when = main.fetchedAt ? `${main.error ? "上次讀到" : "更新於"} ${clock(main.fetchedAt)}${wait}` : "";
   return `<div class="card pc${mark}">${head(main, remain)}${pcBars(main, main)}${nothing}${main.error ? `<div class="err">${esc(main.error)}</div>` : ""}${fixButtons(vendor, main)}<div class="foot"><span class="rs">${when}</span>${chip}</div>${subs}</div>`;
 }
 
@@ -330,10 +331,13 @@ function webSettings() {
 const VENDOR_CHOICES = Object.entries(VENDORS).map(([vendor, meta]) => [vendor, meta.label]);
 const choose = (key, options) => `<div class="seg">${options.map(([value, text]) => `<button class="${pc.settings[key] === value ? "on" : ""}" data-set="${key}:${value}">${text}</button>`).join("")}</div>`;
 const toggleRow = (on, attrs, label, hint = "") => `<button class="sw" role="switch" aria-checked="${Boolean(on)}" ${attrs}><span>${label}${hint ? `<small>${hint}</small>` : ""}</span><i></i></button>`;
+// 每家各自打勾，可以全關。
+const checks = (key, on) => `<div class="seg checks">${VENDOR_CHOICES.map(([vendor, text]) => `<button role="checkbox" aria-checked="${on(vendor)}" class="${on(vendor) ? "on" : ""}" data-set="${key}.${vendor}:${!on(vendor)}"><i></i>${text}</button>`).join("")}</div>`;
 const setSwitch = (key, label, hint) => toggleRow(pc.settings[key], `data-set="${key}:${!pc.settings[key]}"`, label, hint);
 const STRIP_STATUS = {
   shown: () => "顯示中。左鍵開面板、右鍵開選單。",
   starting: () => "準備中…",
+  empty: () => "三家都選了關，所以沒有東西可顯示。",
   noSpace: ({ room, need }) => `工作列空位不夠（剩 ${room}、需要 ${need} 像素），先收起來；有空位會自動出現，也可以換窄一點的款式。`,
   fullscreen: () => "有全螢幕程式在前面，先收起來。",
   autohide: () => "工作列自動隱藏中，長條跟著收起來。",
@@ -344,34 +348,42 @@ const stripStatus = (s) => (STRIP_STATUS[s.shown ? "shown" : s.hide] || (() => "
 function pcSettings() {
   const panelBlock = block("面板", `<div class="row">版面${seg("pcLayout", Object.keys(PC_LAYOUT_NAMES), (o) => PC_LAYOUT_NAMES[o])}</div><div class="row">百分比顯示${seg("mode", ["已用", "剩餘"])}</div><div class="row">時間格式${seg("clock", ["24", "12"], (o) => o + " 小時")}</div><div class="row">自動更新${seg("every", [5, 15, 30, 60], (m) => m + " 分")}</div>`);
   if (!pc) return `${panelBlock}${desktop ? "" : `<p class="note">系統匣圖示與工作列長條，請點右下角的圖示，在那個面板的設定裡改。</p>`}`;
-  const s = pc.settings, week = s.content === "week";
-  const icons = `<div class="tray-preview">${pc.icons.map((i) => `<figure><img src="${i.url}" alt=""><figcaption>${VENDORS[i.vendor].label}</figcaption></figure>`).join("")}<span>目前的圖示<br>（放大兩倍）</span></div>`;
-  const hidden = pc.pins.supported && pc.pins.hidden > 0 ? `<div class="tip"><span>Windows 把圖示收在「^」裡，工作列上看不到。</span><button class="primary" data-act="pinIcons">固定顯示</button></div>` : "";
-  const trayBlock = block("右下角的圖示", icons + hidden +
-    `<div class="row">圖示數量${choose("count", [["three", "三家各一顆"], ["one", "只留一顆"]])}</div>` +
-    (s.count === "one" ? `<div class="row">顯示哪一家${choose("focusVendor", [["auto", "最吃緊的"], ...VENDOR_CHOICES])}</div>` : "") +
-    toggleRow(week, `data-set="content:${week ? "fill" : "week"}"`, "底部顯示每週用量", week ? "左邊色條認品牌，大數字是 5 小時" : "關掉時整顆由左到右填滿，只看 5 小時") +
-    setSwitch("frame", "警戒框", "任一額度用到 80% 就加上外框和紅點") +
-    setSwitch(week ? "weekBg" : "fillBg", "品牌底色", "關掉時底色改成深灰"));
-  const on = s.strip !== "off", single = s.strip === "G1" || s.strip === "G2";
+  const s = pc.settings, week = s.content === "week", on = s.strip !== "off", none = !pc.icons.length;
+  const icons = none ? "" : `<div class="tray-preview">${pc.icons.map((i) => `<figure><img src="${i.url}" alt=""><figcaption>${VENDORS[i.vendor].label}</figcaption></figure>`).join("")}<span>目前的圖示<br>（放大兩倍）</span></div>`;
+  const hidden = !none && pc.pins.supported && pc.pins.hidden > 0 ? `<div class="tip"><span>Windows 把圖示收在「^」裡，工作列上看不到。</span><button class="primary" data-act="pinIcons">固定顯示</button></div>` : "";
+  const away = none ? `<p class="note">三顆都關了。要再打開這個面板：${on ? "點工作列長條，或" : ""}從開始功能表再點一次「AI 額度」。</p>` : "";
+  const trayBlock = block("右下角的圖示", `<div class="row">要顯示哪幾家${checks("icons", (v) => s.icons[v])}</div>` + away + icons + hidden + (none ? "" :
+    toggleRow(week, `data-set="content:${week ? "fill" : "week"}"`, "底部顯示每週用量", week ? "左邊色條認品牌；背景由左到右是 5 小時，底部那條是每週" : "關掉時整顆由左到右填滿，只看 5 小時") +
+    setSwitch("frame", "警戒框", "哪一家的 5 小時或每週用到 80%，就只框那一家") +
+    setSwitch(week ? "weekBg" : "fillBg", "品牌底色", "關掉時底色改成深灰")), `<button data-set="icons.*:${none}">${none ? "全部打開" : "全部關閉"}</button>`);
+  const mix = s.stripMix, single = !mix && ["G1", "G2"].includes(s.strip);
   const rows = rotVendors.map((vendor) => { const m = rowsFor(vendor)[0]; return { vendor, short: m?.short?.used ?? null, week: m?.long?.used ?? null, month: m?.longKind === "month" }; });
-  const styles = `<div class="strips">${Object.entries(STRIP_STYLES).map(([id, meta]) => `<button class="strip-pick${s.strip === id ? " on" : ""}" data-set="strip:${id}" title="${meta.hint}">${stripHtml(id, rows, s)}<span>${meta.name}<small>${id}・寬 ${meta.width}</small></span></button>`).join("")}</div>`;
+  const usesG1 = mix ? rotVendors.some((v) => s.stripStyles[v] === "G1") : s.strip === "G1";
+  const gallery = () => `<div class="strips">${Object.entries(STRIP_STYLES).map(([id, meta]) => `<button class="strip-pick${s.strip === id ? " on" : ""}" data-set="strip:${id}" title="${meta.hint}">${stripHtml([{ style: id, vendors: ["G1", "G2"].includes(id) ? [s.stripVendor] : rotVendors, width: meta.width }], rows, s)}<span>${meta.name}<small>${id}・寬 ${meta.width}</small></span></button>`).join("")}</div>`;
+  const styleOf = (vendor) => `<div class="seg pick">${[["off", "關", "這一家不放"], ...Object.entries(STRIP_STYLES).map(([id, meta]) => [id, `${id}<small>${meta.short}</small>`, meta.name])].map(([id, text, title]) => `<button class="${(s.stripStyles[vendor] || "off") === id ? "on" : ""}" data-set="stripStyles.${vendor}:${id}" title="${title}">${text}</button>`).join("")}</div>`;
+  const mixer = () => `<div class="strip-now">${pc.segments.length ? stripHtml(pc.segments, rows, s) : "三家都關了"}<span>現在的樣子${pc.segments.length ? `<br>寬 ${pc.segments.reduce((sum, x) => sum + x.width, 0)}` : ""}</span></div>` +
+    VENDOR_CHOICES.map(([vendor, text]) => `<div class="mix">${getVendorIconSVG(VENDORS[vendor].icon, 19)}<b>${text}</b>${styleOf(vendor)}</div>`).join("") + `<p class="note">G3、G4、G5 選同一款的會併成一塊；G1、G2 一家一塊。</p>`;
   const stripBlock = block("工作列長條", toggleRow(on, `data-set="strip:${on ? "off" : prefs.stripStyle}"`, "在工作列上顯示長條", on ? stripStatus(pc.strip) : "把數字直接貼在工作列的空位上；點下面任一款就打開") +
-    styles + (on ? (single ? `<div class="row">顯示哪一家${choose("stripVendor", VENDOR_CHOICES)}</div>` : "") +
+    (on ? setSwitch("stripMix", "進階：每家各選款式", "可以只放其中幾家，也可以兩家用 G3、另一家用 G1") : "") +
+    (on && mix ? mixer() : gallery()) +
+    (on ? (single ? `<div class="row">顯示哪一家${choose("stripVendor", VENDOR_CHOICES)}</div>` : "") +
+      (usesG1 ? setSwitch("g1Week", "G1 每週快滿時自動換成每週", "每週用到 80% 而且比 5 小時更滿時，大數字改成每週，單位寫「週」") : "") +
       `<div class="row">位置${choose("stripSide", [["auto", "自動"], ["right", "系統匣旁"], ["left", "左邊空位"]])}</div>` +
-      setSwitch("stripFrame", "警戒框", "用到 80% 就加上外框和紅點") + setSwitch("stripBg", "品牌底色", "關掉時底色是深灰") : ""));
+      setSwitch("stripFrame", "警戒框", "哪一家的 5 小時或每週用到 80%，就只框那一家") + setSwitch("stripBg", "品牌底色", "關掉時底色是深灰") : ""));
   const u = pc.update;
   const appBlock = block("程式", toggleRow(pc.autoStart, `data-act="autoStart" data-value="${pc.autoStart ? "" : "1"}"`, "開機時自動啟動") +
-    `<div class="row"><span>版本 ${esc(pc.version)}${u.text ? `<small class="note">　${esc(u.text)}</small>` : ""}</span>${u.ready ? `<button class="primary" data-act="installUpdate">立即更新</button>` : `<button data-act="checkUpdate">檢查更新</button>`}</div>`);
+    `<div class="row"><span>程式版本 ${esc(pc.version)}${u.text ? `<small class="note">　${esc(u.text)}</small>` : ""}</span>${u.ready ? `<button class="primary" data-act="installUpdate">立即更新</button>` : `<button data-act="checkUpdate"${u.busy ? " disabled" : ""}>檢查更新</button>`}</div><p class="note">每小時與打開面板時會自己檢查新版本。右上角的「讀取額度中」是在讀用量，和程式更新無關。</p>` +
+    `<div class="row">關閉或重開${`<div class="seg"><button data-act="restart">重新啟動</button><button data-act="quit">結束程式</button></div>`}</div>`);
   const tabs = `<div class="tabs" role="tablist">${Object.entries(PC_TABS).map(([id, name]) => `<button role="tab" aria-selected="${prefs.pcTab === id}" class="${prefs.pcTab === id ? "on" : ""}" data-pref="pcTab" data-value="${id}">${name}</button>`).join("")}</div>`;
   return tabs + { panel: panelBlock, tray: trayBlock, strip: stripBlock, app: appBlock }[prefs.pcTab];
 }
 
 // 剛更新完：列出這版改了什麼；有新版下載好：一顆立即更新。
 function renderNews() {
-  const box = el("news"), news = pc?.news, ready = pc?.update.ready;
-  box.hidden = !news && !ready;
-  box.innerHTML = (ready ? `<div class="tip"><span>新版本 ${esc(ready)} 已下載</span><button class="primary" data-act="installUpdate">立即更新</button></div>` : "") +
+  const box = el("news"), news = pc?.news, { ready, failed, loading } = pc?.update || {};
+  box.hidden = !news && !ready && !failed && !loading;
+  box.innerHTML = (failed && !ready ? `<div class="tip"><span>上次更新到 ${esc(failed)} 沒有裝成功</span><div class="seg"><button class="primary" data-act="retryUpdate">再試一次</button><button data-act="openInstaller">下載安裝檔</button></div></div>` : "") +
+    (loading && !ready ? `<div class="tip"><span>${esc(pc.update.text)}</span></div>` : "") + (ready ? `<div class="tip"><span>新版本 ${esc(ready)} 已下載</span><button class="primary" data-act="installUpdate">立即更新</button></div>` : "") +
     (news ? `<h3>已更新到 ${esc(news.version)}</h3><ul>${news.items.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><div class="seg"><button class="primary" data-act="newsSeen">知道了</button><button data-tab="tray">調整圖示</button><button data-tab="strip">試試工作列長條</button></div>` : "");
 }
 function takeState(next) {
@@ -383,13 +395,27 @@ function takeState(next) {
 // 面板上選的顯示方式也套用到系統匣圖示、滑鼠提示與工作列長條。
 const syncDesktop = () => desktop?.set({ percent: prefs.mode === "剩餘" ? "left" : "used", clock: prefs.clock, every: prefs.every, primary: prefs.primary }).then(takeState).catch(() => {});
 
+// 正在讀額度（和「程式更新」是兩回事，所以字面分開寫）。讀超過 90 秒就先放手，畫面回到上次的時間；背景讀到會自己換上。
+let readSince = 0;
+function takeQuota(next) {
+  quota = next;
+  if (!quota.reading?.length) readSince = 0;
+  else readSince ||= Date.now();
+}
+const isReading = (id) => Boolean(quota.reading?.includes(id));
+const working = () => busy || (readSince > 0 && Date.now() - readSince < 90e3);
+function readingText() {
+  const all = quota.accounts.length, left = quota.reading?.length || 0;
+  return left && all ? `讀取額度中 ${all - left}/${all}` : "讀取額度中…";
+}
+
 function render() {
   const shown = Object.keys(VENDORS).map((v) => rowsFor(v)[0]).filter(Boolean);
   const times = shown.map((r) => r.fetchedAt).filter(Boolean);
   const stale = failure || !times.length || shown.some((r) => r.error);
   el("dot").classList.toggle("stale", Boolean(stale));
-  el("status").textContent = busy ? "更新中…" : failure ? "讀取失敗" : times.length ? `${clock(Math.min(...times))} 更新` : "尚無資料";
-  el("refresh").classList.toggle("spin", busy);
+  el("status").textContent = working() ? readingText() : failure ? "讀取失敗" : times.length ? `${clock(Math.min(...times))} 更新` : "尚無資料";
+  el("refresh").classList.toggle("spin", working());
   el("notice").hidden = !failure;
   el("notice").textContent = failure;
   renderCards();
@@ -399,15 +425,15 @@ function render() {
 async function load(force) {
   if (busy) return;
   busy = true;
-  render();
+  // 畫面畫到一半出錯也要放開 busy，不然會永遠停在「讀取中」、按重新整理也沒反應。
   try {
-    quota = await backend.quota(force);
+    render();
+    takeQuota(await backend.quota(force, (part) => { takeQuota(part); render(); }));
     accounts = await backend.accounts();
     failure = "";
   } catch (error) {
     failure = "讀取失敗：" + error.message;
-  }
-  busy = false;
+  } finally { busy = false; }
   render();
 }
 
@@ -536,9 +562,10 @@ document.addEventListener("click", async (event) => {
     return load(true);
   }
   if (d.set && desktop) {
-    const [key, raw] = d.set.split(":");
+    const [key, raw] = d.set.split(":"), [name, vendor] = key.split("."), value = raw === "true" ? true : raw === "false" ? false : raw;
     if (key === "strip" && raw !== "off") { prefs.stripStyle = raw; savePrefs(); }
-    return takeState(await desktop.set({ [key]: raw === "true" ? true : raw === "false" ? false : raw }));
+    // 「icons.claude」＝只改那一家；「icons.*」＝三家一起。
+    return takeState(await desktop.set({ [name]: !vendor ? value : Object.fromEntries((vendor === "*" ? rotVendors : [vendor]).map((v) => [v, value])) }));
   }
   if (d.act && desktop) return takeState(await desktop.act(d.act, d.value));
   if (d.tab) { prefs.pcTab = d.tab; savePrefs(); panel = "settingsPanel"; return renderPanels(); }
@@ -595,13 +622,15 @@ if (desktop) new MutationObserver(() => desktop.resize(Math.ceil(el("shell").scr
 let timer = 0;
 function schedule() {
   clearInterval(timer);
+  if (desktop) return; // 桌面版由主程式定時讀，讀到就送過來（onQuota）
   timer = setInterval(() => load(true), prefs.every * 60e3);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(false); });
 // 電腦版的「還有多久重置」每 30 秒往下跳。
-if (PC) setInterval(() => { if (!document.hidden && !busy) renderCards(); }, 30e3);
+if (PC) setInterval(() => { if (!document.hidden && !busy) render(); }, 30e3);
 if (desktop) {
   desktop.onState(takeState);
+  desktop.onQuota?.((data) => { takeQuota(data); if (!busy) render(); });
   desktop.onFocusVendor((vendor) => { hot = vendor; renderCards(); });
   desktop.getState().then(takeState).then(syncDesktop).catch(() => {});
 }

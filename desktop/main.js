@@ -3,7 +3,7 @@
 const { app, BrowserWindow, Menu, shell, screen, dialog, ipcMain, safeStorage } = require("electron");
 const path = require("path");
 const fs = require("fs");
-const { createService, startServer, PORT } = require("./server");
+const { createService, startServer, PORT, SITE } = require("./server");
 const { createDiag } = require("./diag");
 const trayIcon = require("./trayicon");
 const display = require("./display");
@@ -21,8 +21,8 @@ let win = null, service = null, quitting = false, pinned = false, hiddenAt = 0, 
 // ---------- 顯示設定（系統匣、長條、面板共用），存在使用者資料夾 ----------
 const settingsFile = () => path.join(app.getPath("userData"), "tray-settings.json");
 let settings = { ...display.DEFAULTS };
-let lastData = null, pins = { supported: false, total: 0, hidden: 0 }, news = null, updateInfo = { text: "", ready: "" };
-function loadSettings() { try { settings = display.merge(settings, JSON.parse(fs.readFileSync(settingsFile(), "utf8"))); } catch { /* 第一次執行還沒有這個檔 */ } }
+let lastData = null, pins = { supported: false, total: 0, hidden: 0 }, news = null, updateInfo = { text: "", ready: "", loading: false, busy: false, failed: "" };
+function loadSettings() { try { settings = display.load(JSON.parse(fs.readFileSync(settingsFile(), "utf8"))); } catch { /* 第一次執行還沒有這個檔 */ } }
 function saveSettings() { try { fs.writeFileSync(settingsFile(), JSON.stringify(settings)); } catch (error) { logError("settings", error); } }
 
 const trays = createTrays({
@@ -34,11 +34,8 @@ const trays = createTrays({
 });
 const strip = createStrip({ url: `http://127.0.0.1:${PORT}/strip.html`, preload: path.join(__dirname, "preload.js"), onStatus: () => pushState(), log: (...text) => diag.log(...text) });
 
-function trayRows() {
-  const rows = display.rows(lastData, settings.primary);
-  if (settings.count === "three") return rows;
-  return [settings.focusVendor === "auto" ? display.tightest(rows) : rows.find((r) => r.vendor === settings.focusVendor)];
-}
+// 勾了哪幾家就有哪幾顆，可以全關（這時從長條或開始功能表開面板）。
+const trayRows = () => display.rows(lastData, settings.primary).filter((row) => settings.icons[row.vendor]);
 function refreshWidgets() {
   trays.update(trayRows().reverse(), settings); // Windows 把後加的圖示放在左邊，倒著建立才會由左到右是 Claude、Codex、Antigravity
   strip.update(display.rows(lastData, settings.primary), settings);
@@ -52,7 +49,7 @@ async function refreshPins(action = "icons") {
 
 // 面板要的全部狀態。圖示預覽就是真正放進系統匣的那幾張圖。
 const state = () => ({
-  settings, version: app.getVersion(), news, pins, strip: strip.status(), update: updateInfo, autoStart: autoStart(),
+  settings, segments: display.segments(settings), version: app.getVersion(), news, pins, strip: strip.status(), update: updateInfo, autoStart: autoStart(),
   icons: trayRows().map((row) => ({ vendor: row.vendor, url: `data:image/png;base64,${trayIcon.png(16, row, iconOptions(settings)).toString("base64")}` })),
 });
 function pushState() { if (win && !win.webContents.isLoading()) win.webContents.send("aiq:state", state()); }
@@ -60,15 +57,19 @@ function pushState() { if (win && !win.webContents.isLoading()) win.webContents.
 const ACTIONS = {
   pinIcons: () => refreshPins("pin"),
   autoStart: (on) => app.setLoginItemSettings({ openAtLogin: Boolean(on), args: ["--hidden"] }),
-  checkUpdate: () => checkUpdate(false),
+  checkUpdate: () => checkUpdate(false, true),
   installUpdate: () => installUpdate(),
+  retryUpdate: () => { updateInfo.failed = ""; updateInfo.ready ? installUpdate() : checkUpdate(false, true); },
+  openInstaller: () => shell.openExternal(`${SITE}/desktop/AI-Quota-Setup.exe`),
+  restart: () => restart("從面板按重新啟動"),
+  quit: () => quit("從面板按結束"),
   newsSeen: () => { news = null; settings.seenVersion = app.getVersion(); saveSettings(); },
 };
 ipcMain.handle("aiq:getState", (event) => { if (!fromPanel(event)) return null; refreshPins(); return state(); });
 ipcMain.handle("aiq:set", (event, next) => {
   if (!fromPanel(event)) return null;
   const every = settings.every;
-  settings = display.merge(settings, { ...next, seenVersion: undefined, openedVersion: undefined });
+  settings = display.merge(settings, { ...next, seenVersion: undefined, openedVersion: undefined, installing: undefined });
   saveSettings();
   if (settings.every !== every) schedule();
   refreshWidgets();
@@ -79,18 +80,23 @@ ipcMain.handle("aiq:act", async (event, name, value) => {
   await ACTIONS[name](value);
   return state();
 });
-ipcMain.on("aiq:stripAct", (event, action) => {
+ipcMain.on("aiq:stripAct", (event, action, vendor) => {
   if (!strip.owns(event.sender)) return;
-  if (action === "cycle") {
+  if (action === "cycle" && !settings.stripMix) {
     const next = (trayIcon.VENDORS.indexOf(settings.stripVendor) + 1) % trayIcon.VENDORS.length;
     settings = display.merge(settings, { stripVendor: trayIcon.VENDORS[next] });
     saveSettings();
     refreshWidgets();
   } else if (action === "menu") menu().popup({ window: strip.window() });
-  else if (action === "panel") togglePanel(["G1", "G2"].includes(settings.strip) ? settings.stripVendor : "", strip.bounds());
+  else if (action === "panel") togglePanel(trayIcon.VENDORS.includes(vendor) ? vendor : "", strip.bounds());
 });
 
-function showInTray(data) { lastData = data; refreshWidgets(); }
+// 每讀完一家就來一次：圖示、長條、開著的面板一起換上新數字。
+function showInTray(data) {
+  lastData = data;
+  if (win && !win.webContents.isLoading()) win.webContents.send("aiq:quota", data);
+  refreshWidgets();
+}
 
 let pollTimer = 0;
 function schedule() { clearInterval(pollTimer); pollTimer = setInterval(() => service.quota(true), settings.every * 60e3); }
@@ -125,6 +131,7 @@ ipcMain.on("aiq:hide", (event) => fromPanel(event) && win.hide());
 ipcMain.on("aiq:pin", (event, value) => { if (fromPanel(event)) pinned = Boolean(value); });
 function openPanel(vendor = "", anchor) {
   lastVendor = vendor;
+  if (Date.now() - checkedAt > 10 * 60e3) checkUpdate(false);
   if (!win) {
     win = new BrowserWindow({
       width: WIDTH, height: 360, show: false, title: "AI 額度", icon: asset("icon.ico"),
@@ -162,10 +169,13 @@ function menu() {
     { label: "故障記錄（平常不用開）", type: "checkbox", checked: diag.enabled(), click: (item) => { diag.setEnabled(item.checked); if (item.checked) { diag.log("執行狀態", runInfo()); logLauncher(); } } },
     { label: "打開故障記錄檔位置", visible: diag.enabled(), click: () => shell.showItemInFolder(diag.file) },
     { type: "separator" },
-    { label: "重新啟動", click: () => { exitReason = "從選單按重新啟動"; quitting = true; app.relaunch({ args: process.argv.slice(1).filter((a) => a !== "--hidden" && a !== "--updated") }); app.quit(); } },
-    { label: "結束", click: () => { exitReason = "從選單按結束"; quitting = true; app.quit(); } },
+    { label: "重新啟動", click: () => restart("從選單按重新啟動") },
+    { label: "結束", click: () => quit("從選單按結束") },
   ]);
 }
+
+function quit(reason) { exitReason = reason; quitting = true; app.quit(); }
+function restart(reason) { app.relaunch({ args: process.argv.slice(1).filter((a) => a !== "--hidden" && a !== "--updated") }); quit(reason); }
 
 const autoStart = () => app.getLoginItemSettings({ args: ["--hidden"] }).openAtLogin;
 const runInfo = () => `版本 ${app.getVersion()} pid=${process.pid} 參數=${process.argv.slice(1).join(" ") || "無"} 開機自動啟動=${autoStart() ? "開" : "關"}`;
@@ -186,33 +196,46 @@ function watchHealth() {
   app.on("child-process-gone", (event, details) => diag.log("子程序結束", `${details.type} ${details.reason} ${details.exitCode}`));
 }
 
-// 更新：啟動時與每 6 小時檢查。manual＝從選單按的，結果用對話框回報；面板上的狀態文字一律會更新。
+// 程式更新：啟動時、每小時、打開面板時（距上次超過 10 分鐘）、電腦喚醒時檢查。
+// dialogs＝從右鍵選單按的，結果用對話框回報；asked＝使用者自己按的（面板或選單）。面板上的狀態文字一律會更新。
+let checkedAt = 0, stall = 0;
 function installUpdate() {
   if (!updateInfo.ready) return;
+  settings.installing = updateInfo.ready; // 下次開起來版本沒變，就知道沒裝成功
+  saveSettings();
   exitReason = "安裝更新";
   quitting = true;
   require("electron-updater").autoUpdater.quitAndInstall();
 }
-function setUpdate(text, ready = "") { updateInfo = { text, ready }; pushState(); }
-function checkUpdate(manual) {
-  if (!app.isPackaged) { setUpdate("開發模式不檢查更新"); return manual && dialog.showMessageBox({ message: updateInfo.text }); }
-  if (updateInfo.ready && !manual) return;
+function setUpdate(text, more = {}) { updateInfo = { text, ready: "", loading: false, busy: false, failed: updateInfo.failed, ...more }; pushState(); }
+// 檢查或下載一直沒有動靜就放棄這一次並說清楚，不能永遠停在「檢查中」「下載中」。
+function watchStall(ms, text, cancel) { clearTimeout(stall); stall = setTimeout(() => { diag.log("更新停住", text); cancel?.(); setUpdate(text); }, ms); }
+function checkUpdate(dialogs, asked = dialogs) {
+  if (!app.isPackaged) { setUpdate("開發模式不檢查更新"); return dialogs && dialog.showMessageBox({ message: updateInfo.text }); }
+  if (updateInfo.busy) return dialogs && dialog.showMessageBox({ message: updateInfo.text });
+  if (updateInfo.ready && !asked) return;
   const { autoUpdater } = require("electron-updater");
+  let token = null;
+  checkedAt = Date.now();
   autoUpdater.removeAllListeners();
-  setUpdate("檢查中…");
-  autoUpdater.on("update-not-available", () => { setUpdate("已是最新版本"); if (manual) dialog.showMessageBox({ message: `已是最新版本（${app.getVersion()}）` }); });
-  autoUpdater.on("update-available", (info) => { setUpdate(`找到 ${info.version}，下載中…`); if (manual) dialog.showMessageBox({ message: `找到新版本 ${info.version}`, detail: "正在下載，下載好會再跳出通知。" }); });
-  autoUpdater.on("download-progress", (p) => setUpdate(`下載中 ${Math.round(p.percent)}%`));
-  autoUpdater.on("error", (error) => { diag.log("檢查更新失敗", error.message); setUpdate("檢查更新失敗，稍後會再試"); if (manual) dialog.showMessageBox({ type: "warning", message: "檢查更新失敗", detail: error.message }); });
+  setUpdate("檢查中…", { busy: true });
+  watchStall(60e3, "檢查更新沒有回應，稍後會再試");
+  const settle = (text, more) => { clearTimeout(stall); setUpdate(text, more); };
+  const loading = (text) => { setUpdate(text, { busy: true, loading: true }); watchStall(180e3, "下載停住了，稍後會自動再試", () => token?.cancel()); };
+  autoUpdater.on("update-not-available", () => { settle(`已是最新版本（${display.clockText(Date.now(), settings.clock)} 檢查）`, { failed: "" }); if (dialogs) dialog.showMessageBox({ message: `已是最新版本（${app.getVersion()}）` }); });
+  autoUpdater.on("update-available", (info) => { loading(`找到新版本 ${info.version}，下載中…`); if (dialogs) dialog.showMessageBox({ message: `找到新版本 ${info.version}`, detail: "正在下載，下載好會再跳出通知。" }); });
+  autoUpdater.on("download-progress", (p) => loading(`正在下載新版本 ${Math.round(p.percent)}%`));
+  autoUpdater.on("error", (error) => { diag.log("檢查更新失敗", error.message); settle("檢查更新失敗，稍後會再試"); if (dialogs) dialog.showMessageBox({ type: "warning", message: "檢查更新失敗", detail: error.message }); });
   autoUpdater.on("update-downloaded", async (info) => {
     diag.log("新版本已下載", info.version);
-    setUpdate(`${info.version} 已下載`, info.version);
+    settle(`${info.version} 已下載，按「立即更新」就會換上`, { ready: info.version });
     const detail = typeof info.releaseNotes === "string" ? info.releaseNotes.replace(/<[^>]+>/g, "").trim().slice(0, 900) : "";
     const answer = await dialog.showMessageBox({ message: `AI 額度 ${info.version} 已下載`, detail, buttons: ["立即更新", "稍後"], defaultId: 0, cancelId: 1 });
     if (answer.response === 0) installUpdate();
   });
-  autoUpdater.checkForUpdates().catch(() => {});
+  autoUpdater.checkForUpdates().then((result) => { token = result?.cancellationToken; result?.downloadPromise?.catch(() => {}); }).catch(() => {});
 }
+const older = (a, b) => { const [x, y] = [a, b].map((v) => v.split(".").map(Number)); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i]; return false; };
 // 更新後第一次開啟：在面板最上面列出這版改了什麼，按「知道了」才收起。
 function readNews() {
   try { return { version: app.getVersion(), items: fs.readFileSync(path.join(__dirname, "release-notes.md"), "utf8").split(/\r?\n/).filter((l) => l.startsWith("- ")).map((l) => l.slice(2)) }; }
@@ -248,6 +271,8 @@ else {
     const updated = !firstInstall && settings.openedVersion !== app.getVersion();
     if (firstInstall) settings.seenVersion = app.getVersion();
     if (settings.seenVersion !== app.getVersion()) news = readNews();
+    if (settings.installing && older(app.getVersion(), settings.installing)) updateInfo.failed = settings.installing;
+    settings.installing = "";
     settings.openedVersion = app.getVersion();
     saveSettings();
     service = createService(app.getPath("userData"), showInTray, { safeStorage, openExternal: (url) => shell.openExternal(url), diag: diag.log });
@@ -262,11 +287,12 @@ else {
     refreshWidgets();
     // 剛更新完：就算是開機自動啟動也把面板打開一次，讓人看得到換了什麼。
     if (updated || !process.argv.includes("--hidden")) openPanel();
+    checkUpdate(false);
     await service.quota(false);
     schedule();
-    checkUpdate(false);
-    // 長時間開著也會收到更新：每 6 小時再查一次（選「稍後」的話，結束程式時也會自動裝好）。
-    setInterval(() => checkUpdate(false), 6 * 3600e3);
+    // 長時間開著也會收到更新：每小時再查一次（選「稍後」的話，結束程式時也會自動裝好）。電腦睡著時計時會停，所以喚醒後補查。
+    setInterval(() => checkUpdate(false), 3600e3);
+    require("electron").powerMonitor.on("resume", () => setTimeout(() => { service.quota(true); if (Date.now() - checkedAt > 10 * 60e3) checkUpdate(false); }, 15e3));
     // 截圖模式（做教學用）：畫面讀完後存圖。
     if (process.env.AIQ_CAPTURE) {
       openPanel();

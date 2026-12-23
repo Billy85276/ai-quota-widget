@@ -5,10 +5,13 @@
 .g-track { display: block; background: rgba(255, 255, 255, .14); border-radius: 999px; overflow: hidden; }
 .g-fill { display: block; height: 100%; border-radius: 999px; transition: width .2s ease, background .2s ease; }
 .g-dot { position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: #ef4444; border: 1.5px solid #202424; box-shadow: 0 0 6px #ef4444; }
-.g-widget > .g-dot { top: 1px; right: 1px; }
+.g-badge { position: relative; flex: none; }
+.g-seg { display: flex; align-items: center; align-self: stretch; min-width: 0; }
+.g-cell { display: flex; align-items: center; height: 30px; min-width: 0; border-radius: 5px; position: relative; }
+.g-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .g-row { display: flex; align-items: center; line-height: 1; }
 html.strip-window, html.strip-window body { margin: 0; padding: 0; background: #161a1e; overflow: hidden; }
 html.strip-window #strip { display: flex; cursor: pointer; }
 /* 螢幕縮放不是整數時視窗會多 1 像素，讓長條直接填滿視窗。 */
-html.strip-window .g-widget { width: 100vw !important; height: 100vh; }
+html.strip-window .g-widget { width: calc(100vw - 1px) !important; height: 100vh; } /* 少 1 像素：縮放取整時右邊框才不會被切掉 */
 html.strip-window .g-widget:active { transform: scale(.97); }

@@ -12,9 +12,13 @@ const store = {
   set(key, value) { localStorage.setItem("aiq." + key, JSON.stringify(value)); },
 };
 
-async function requestJson(url, options = {}) {
-  const response = await fetch(url, { cache: "no-store", ...options });
-  const text = await response.text();
+// 每個請求都有時限：對方一直不回應時要報錯，畫面才不會永遠停在「讀取中」。
+async function requestJson(url, { limit = 30e3, ...options } = {}) {
+  let response, text;
+  try {
+    response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(limit), ...options });
+    text = await response.text();
+  } catch (error) { throw error.name === "TimeoutError" ? new Error(`等了 ${Math.round(limit / 1000)} 秒沒有回應`) : error; }
   let body = null;
   try { body = JSON.parse(text); } catch { /* 非 JSON：下面用狀態碼回報 */ }
   if (!response.ok || body === null) {
@@ -30,7 +34,16 @@ async function requestJson(url, options = {}) {
 const localBackend = {
   kind: "local",
   accounts: () => requestJson("/api/accounts"),
-  quota: (force) => requestJson("/api/quota" + (force ? "?force=1" : "")),
+  // 先拿目前的數字，再每 0.6 秒問一次進度；讀完一家就交給 show 先換上。最多等 90 秒，之後由背景讀完再更新。
+  async quota(force, show = () => {}) {
+    let data = await requestJson("/api/quota?now=1" + (force ? "&force=1" : ""));
+    for (const until = Date.now() + 90e3; data.reading?.length && Date.now() < until;) {
+      show(data);
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      data = await requestJson("/api/quota?now=1");
+    }
+    return data;
+  },
   change: (body) => requestJson("/api/accounts", { method: "POST", headers: { "content-type": "application/json", "x-aiq": "1" }, body: JSON.stringify(body) }),
   add(vendor) { return this.change({ op: "add", vendor }); },
   remove(id) { return this.change({ op: "remove", id }); },
@@ -137,7 +150,7 @@ async function readAccount(account) {
 // 這個瀏覽器沒有自己登入的服務，向同一台電腦的桌面版借數字。
 async function fromDesktopApp() {
   if (!store.get("bridge", false)) return [];
-  const data = await requestJson(`http://127.0.0.1:${LOCAL_PORT}/api/quota`);
+  const data = await requestJson(`http://127.0.0.1:${LOCAL_PORT}/api/quota`, { limit: 100e3 });
   const own = new Set(saved().map((a) => a.vendor));
   return data.accounts.filter((a) => !own.has(a.vendor)).map((a) => ({ ...a, id: "pc-" + a.id, bridged: true }));
 }

@@ -1,10 +1,10 @@
-// 工作列上的兩種東西：系統匣圖示（三家各一顆或只留一顆）與長條小視窗。畫什麼由 trayicon.js／web/strip.js 決定，放哪裡由 display.js 計算。
+// 工作列上的兩種東西：系統匣圖示（勾了哪幾家就有哪幾顆，可以全關）與長條小視窗。畫什麼由 trayicon.js／web/strip.js 決定，放哪裡由 display.js 計算。
 "use strict";
 const path = require("path");
 const { spawn, execFile } = require("child_process");
 const { BrowserWindow, Tray, nativeImage, screen } = require("electron");
 const trayIcon = require("./trayicon");
-const { placeStrip, tooltip } = require("./display");
+const { placeStrip, segments, stripWidth, tooltip } = require("./display");
 
 // 偵測程式不能從壓縮檔裡執行，打包時放在旁邊的 app.asar.unpacked。
 const HELPER = path.join(__dirname, "native", "taskbar.exe").replace(/app\.asar(?=[\\/])/, "app.asar.unpacked");
@@ -29,7 +29,7 @@ function createTrays({ fallback, onClick, onMenu, onError, onCreated }) {
     trays.push(tray);
   }
   return {
-    /** list：這次要顯示的每一列（三列或一列）。 */
+    /** list：這次要顯示的每一列（零到三列）。 */
     update(list, settings) {
       rows = list;
       while (trays.length > list.length) trays.pop().destroy();
@@ -48,7 +48,7 @@ function createTrays({ fallback, onClick, onMenu, onError, onCreated }) {
 
 /** 工作列長條：貼在工作列空位上的小視窗。Windows 11 沒有開放把東西放進工作列，所以是蓋在上面、隨空位移動。 */
 function createStrip({ url, preload, onStatus, log }) {
-  let win = null, helper = null, probe = null, wanted = null, spotNow = "", ready = false, payload = null, status = { hide: "off" }, restarts = 0;
+  let win = null, helper = null, probe = null, wanted = null, parts = [], spotNow = "", ready = false, payload = null, status = { hide: "off" }, restarts = 0;
 
   function report(next) {
     if (JSON.stringify(next) === JSON.stringify(status)) return;
@@ -58,7 +58,7 @@ function createStrip({ url, preload, onStatus, log }) {
   function place() {
     if (!win || !wanted) return;
     const scale = screen.getPrimaryDisplay().scaleFactor;
-    const spot = placeStrip(probe, wanted.strip, wanted.stripSide, scale);
+    const spot = placeStrip(probe, stripWidth(parts), wanted.stripSide, scale);
     if (spot.hide) { win.hide(); return report(probe ? spot : { hide: "starting" }); }
     if (JSON.stringify(spot) !== spotNow) { spotNow = JSON.stringify(spot); win.setBounds(screen.screenToDipRect(null, spot)); }
     if (!ready) return; // 內容還沒畫好，先不要出現空殼
@@ -119,7 +119,8 @@ function createStrip({ url, preload, onStatus, log }) {
   return {
     update(rows, settings) {
       wanted = settings;
-      payload = { rows, settings };
+      parts = segments(settings);
+      payload = { rows, settings, segments: parts };
       if (settings.strip === "off") { if (win) close(); return; }
       if (!win) open();
       send();

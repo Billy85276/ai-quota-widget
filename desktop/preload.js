@@ -12,5 +12,6 @@ contextBridge.exposeInMainWorld("aiqDesktop", {
   onState: listen("aiq:state"),
   onFocusVendor: listen("aiq:focus"),
   onStrip: listen("aiq:strip"),
-  strip: (action) => ipcRenderer.send("aiq:stripAct", action),
+  onQuota: listen("aiq:quota"),
+  strip: (action, vendor) => ipcRenderer.send("aiq:stripAct", action, vendor),
 });

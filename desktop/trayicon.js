@@ -1,6 +1,6 @@
 // 系統匣圖示：一家一顆，16×16 裡就看得到「哪一家、用了多少」。
-// 兩種內容：fill＝左到右進度滿版（5 小時大數字）；week＝左邊品牌色柱＋5 小時數字＋底部每週進度條。
-// 品牌色只用在底色與色柱，額度警戒色（綠→黃→橘→紅）只用在進度與高危數字，兩者不混在一起。
+// 兩種內容：fill＝左到右進度滿版（5 小時大數字）；week＝左邊品牌色柱＋背景由左到右填 5 小時＋底部每週進度條。
+// 品牌色只用在底色與色柱，額度警戒色（綠→黃→橘→紅）只用在兩種進度，兩者不混在一起。
 // 自己畫成 PNG（不靠外部圖檔）；以 16×16 的整數格設計，100% 縮放時每個點都落在像素格上。
 "use strict";
 const zlib = require("zlib");
@@ -82,15 +82,20 @@ function painter(row, options) {
   let inside;
 
   if (content === "week") {
-    const glyph = digits(show(main), DIGITS_5x9, 12);
-    const x0 = 4 + Math.floor((12 - glyph[0].length) / 2), y0 = glyph === DASH ? 6 : 2;
-    const week = show(row.week), fill = week > 0 ? Math.max(1, Math.round((12 * week) / 100)) : 0;
-    const ink = isKnown(main) && main >= ALERT_AT ? COLORS[level(main)] : WHITE;
+    // 色柱佔 0–2 格，右邊 4–15 格：上面 12 列是 5 小時的背景進度與數字，下面 3 列是每週。
+    const value = show(main), glyph = digits(value, DIGITS_5x9, 12);
+    const x0 = 4 + Math.floor((12 - glyph[0].length) / 2), y0 = glyph === DASH ? 5 : 2;
+    const cells = (used) => (used > 0 ? Math.max(1, Math.round((12 * used) / 100)) : 0);
+    const week = cells(show(row.week)), fill = cells(value);
     inside = (x, y) => {
       if (x < 3) return brand.strip;
-      if (at(glyph, Math.floor(x) - x0, Math.floor(y) - y0)) return glyph === DASH ? mix(ground, ink, 0.6) : ink;
-      if (x >= 4 && y >= 13) return x < 4 + fill ? COLORS[level(row.week)] : TRACK;
-      return ground;
+      if (y >= 13) return x < 4 ? ground : x < 4 + week ? COLORS[level(row.week)] : TRACK;
+      const cx = Math.floor(x) - x0, cy = Math.floor(y) - y0;
+      let color = ground;
+      if (x >= 4 && y < 12 && x < 4 + fill) color = mix(color, COLORS[level(main)], 0.66);
+      if (at(glyph, cx, cy)) return glyph === DASH ? mix(color, WHITE, 0.6) : WHITE;
+      if (at(glyph, cx - 1, cy) || at(glyph, cx, cy - 1) || at(glyph, cx - 1, cy - 1)) return mix(color, INK, 0.45); // 數字的影子
+      return color;
     };
   } else {
     const value = show(main), fill = isKnown(value) ? Math.round((16 * value) / 100) : 0;
