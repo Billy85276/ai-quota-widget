@@ -335,10 +335,13 @@ const toggleRow = (on, attrs, label, hint = "") => `<button class="sw" role="swi
 const checks = (key, on) => `<div class="seg checks">${VENDOR_CHOICES.map(([vendor, text]) => `<button role="checkbox" aria-checked="${on(vendor)}" class="${on(vendor) ? "on" : ""}" data-set="${key}.${vendor}:${!on(vendor)}"><i></i>${text}</button>`).join("")}</div>`;
 const setSwitch = (key, label, hint) => toggleRow(pc.settings[key], `data-set="${key}:${!pc.settings[key]}"`, label, hint);
 const STRIP_STATUS = {
-  shown: () => "顯示中。左鍵開面板、右鍵開選單。",
+  shown: ({ via }) => ({
+    squeeze: "工作列滿了，已把按鈕擠開來顯示。左鍵開面板、右鍵開選單。", cover: "工作列滿了，先蓋在最右邊的按鈕上。", float: "工作列滿了，先浮在工作列上方。",
+    blocked: "工作列滿了但擠不開，先蓋在按鈕上。請到「系統匣圖示」按「固定顯示」，或不要把別的圖示拖進長條的位置。",
+  })[via] || "顯示中。左鍵開面板、右鍵開選單。",
   starting: () => "準備中…",
   empty: () => "三家都選了關，所以沒有東西可顯示。",
-  noSpace: ({ room, need }) => `工作列空位不夠（剩 ${room}、需要 ${need} 像素），先收起來；有空位會自動出現，也可以換窄一點的款式。`,
+  noSpace: ({ room, need }) => `工作列空位不夠（剩 ${room}、需要 ${need} 像素），${pc.settings.stripFull === "squeeze" ? "正在把按鈕擠開…" : "先收起來；有空位會自動出現。"}`,
   fullscreen: () => "有全螢幕程式在前面，先收起來。",
   autohide: () => "工作列自動隱藏中，長條跟著收起來。",
   vertical: () => "工作列放在螢幕左右兩側時，長條放不下。",
@@ -353,9 +356,10 @@ function pcSettings() {
   const hidden = !none && pc.pins.supported && pc.pins.hidden > 0 ? `<div class="tip"><span>Windows 把圖示收在「^」裡，工作列上看不到。</span><button class="primary" data-act="pinIcons">固定顯示</button></div>` : "";
   const away = none ? `<p class="note">三顆都關了。要再打開這個面板：${on ? "點工作列長條，或" : ""}從開始功能表再點一次「AI 額度」。</p>` : "";
   const trayBlock = block("右下角的圖示", `<div class="row">要顯示哪幾家${checks("icons", (v) => s.icons[v])}</div>` + away + icons + hidden + (none ? "" :
-    toggleRow(week, `data-set="content:${week ? "fill" : "week"}"`, "底部顯示每週用量", week ? "左邊色條認品牌；背景由左到右是 5 小時，底部那條是每週" : "關掉時整顆由左到右填滿，只看 5 小時") +
+    toggleRow(week, `data-set="content:${week ? "fill" : "week"}"`, "底部顯示每週用量", week ? `${s.logoBg ? "" : "左邊色條認品牌；"}背景由左到右是 5 小時，底部那條是每週` : "關掉時整顆由左到右填滿，只看 5 小時") +
     setSwitch("frame", "警戒框", "哪一家的 5 小時或每週用到 80%，就只框那一家") +
-    setSwitch(week ? "weekBg" : "fillBg", "品牌底色", "關掉時底色改成深灰")), `<button data-set="icons.*:${none}">${none ? "全部打開" : "全部關閉"}</button>`);
+    setSwitch("logoBg", "品牌 logo 當背景", "原色 logo 墊在數字後面，用量照樣由左到右填色") +
+    (s.logoBg ? "" : setSwitch(week ? "weekBg" : "fillBg", "品牌底色", "關掉時底色改成深灰"))), `<button data-set="icons.*:${none}">${none ? "全部打開" : "全部關閉"}</button>`);
   const mix = s.stripMix, single = !mix && ["G1", "G2"].includes(s.strip);
   const rows = rotVendors.map((vendor) => { const m = rowsFor(vendor)[0]; return { vendor, short: m?.short?.used ?? null, week: m?.long?.used ?? null, month: m?.longKind === "month" }; });
   const usesG1 = mix ? rotVendors.some((v) => s.stripStyles[v] === "G1") : s.strip === "G1";
@@ -367,8 +371,8 @@ function pcSettings() {
     (on ? setSwitch("stripMix", "進階：每家各選款式", "可以只放其中幾家，也可以兩家用 G3、另一家用 G1") : "") +
     (on && mix ? mixer() : gallery()) +
     (on ? (single ? `<div class="row">顯示哪一家${choose("stripVendor", VENDOR_CHOICES)}</div>` : "") +
-      (usesG1 ? setSwitch("g1Week", "G1 每週快滿時自動換成每週", "每週用到 80% 而且比 5 小時更滿時，大數字改成每週，單位寫「週」") : "") +
-      `<div class="row">位置${choose("stripSide", [["auto", "自動"], ["right", "系統匣旁"], ["left", "左邊空位"]])}</div>` +
+      (usesG1 ? setSwitch("g1Week", "G1 每週快滿時顯示兩條", "平常只看 5 小時；每週用到 80% 時，改成上面 5 小時、下面每週") : "") +
+      `<div class="row">位置${choose("stripSide", [["auto", "自動"], ["right", "系統匣旁"], ["left", "左邊空位"]])}</div><div class="row">工作列塞滿時${choose("stripFull", [["squeeze", "擠開按鈕"], ["cover", "蓋在按鈕上"], ["float", "浮在上方"], ["hide", "收起來"]])}</div>` +
       setSwitch("stripFrame", "警戒框", "哪一家的 5 小時或每週用到 80%，就只框那一家") + setSwitch("stripBg", "品牌底色", "關掉時底色是深灰") : ""));
   const u = pc.update;
   const appBlock = block("程式", toggleRow(pc.autoStart, `data-act="autoStart" data-value="${pc.autoStart ? "" : "1"}"`, "開機時自動啟動") +

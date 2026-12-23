@@ -96,3 +96,16 @@ test("數字排版：0–100 都放得進格子", () => {
     assert.ok(glyph[0].length <= 14 && glyph.every((r) => r.length === glyph[0].length), String(n));
   }
 });
+
+test("品牌 logo 當背景：logo 看得到、由左到右填色、底部每週與警戒框都照常", () => {
+  const look = (short, week, more) => pixels(16, row("claude", short, week), { logoBg: true, ...more });
+  const orange = (c) => c[0] > 200 && c[1] > 80 && c[1] < 180 && c[2] < 150;
+  for (const content of ["fill", "week"]) {
+    assert.ok(orange(at(look(0, 0, { content }), 15, 5)), `${content}：沒用到的部分是 logo 原色`);
+    const lengths = [0, 25, 50, 75].map((short) => { const a = look(short, 10, { content }), b = look(0, 10, { content }); const y = content === "week" ? 11 : 15; let n = 0; for (let x = 0; x < 16; x++) if (!near(at(a, x, y), at(b, x, y), 6) && at(a, x, y)[3] === 255) n++; return n; }); // 這一列沒有數字
+    assert.ok(lengths[0] === 0 && lengths[1] < lengths[2] && lengths[2] < lengths[3], `${content} ${lengths}`);
+  }
+  assert.ok(near(at(look(10, 50, { content: "week" }), 5, 14), COLORS.ok) && near(at(look(10, 50, { content: "week" }), 12, 14), [56, 65, 72]), "底部是每週");
+  assert.ok(near(at(look(95, 10, { frame: true }), 0, 8), COLORS.full), "警戒框");
+  assert.ok(look(10, 10, { brandBg: true }).equals(look(10, 10, { brandBg: false })), "打開 logo 時不受品牌底色影響");
+});

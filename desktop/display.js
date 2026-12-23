@@ -10,18 +10,19 @@ const CHOICES = {
   strip: ["off", ...Object.keys(STRIPS)],
   stripVendor: VENDORS, // 單家長條顯示哪一家
   stripSide: ["auto", "right", "left"],
+  stripFull: ["squeeze", "cover", "float", "hide"], // 工作列塞滿時：把按鈕擠開／蓋在按鈕上／浮在工作列上方／收起來
   percent: ["used", "left"],
   clock: ["24", "12"],
   every: [5, 15, 30, 60],
 };
-// stripMix＝進階：每家各選款式；g1Week＝G1 在每週快滿時自動換成顯示每週。
-const SWITCHES = ["fillBg", "weekBg", "frame", "stripBg", "stripFrame", "stripMix", "g1Week"];
+// stripMix＝進階：每家各選款式；g1Week＝G1 在每週快滿時改成 5 小時與每週一起顯示。
+const SWITCHES = ["logoBg", "fillBg", "weekBg", "frame", "stripBg", "stripFrame", "stripMix", "g1Week"];
 // 每家各一個值的設定：icons＝系統匣要不要這顆；stripStyles＝進階模式下各家用哪一款（空字串＝還沒選過）。
 const PER_VENDOR = { icons: [true, false], stripStyles: ["", "off", ...Object.keys(STRIPS)] };
 const each = (value) => Object.fromEntries(VENDORS.map((v) => [v, value]));
 const DEFAULTS = {
-  icons: each(true), content: "fill", fillBg: true, weekBg: false, frame: false,
-  strip: "off", stripVendor: "claude", stripSide: "auto", stripBg: false, stripFrame: false, stripMix: false, stripStyles: each(""), g1Week: true,
+  icons: each(true), content: "fill", logoBg: true, fillBg: true, weekBg: false, frame: false,
+  strip: "off", stripVendor: "claude", stripSide: "auto", stripFull: "squeeze", stripBg: false, stripFrame: false, stripMix: false, stripStyles: each(""), g1Week: true,
   percent: "used", clock: "24", every: 5, primary: {}, seenVersion: "", openedVersion: "", installing: "",
 };
 
@@ -127,4 +128,26 @@ function placeStrip(probe, need, side = "auto", scale = 1) {
   return { x: gap[1] === probe.trayLeft ? gap[1] - margin - width : gap[0] + margin, y: Math.round((top + bottom - height) / 2), width, height };
 }
 
-module.exports = { STRIPS, STRIP_HEIGHT, CHOICES, SWITCHES, PER_VENDOR, DEFAULTS, merge, load, rows, segments, segmentWidth, stripWidth, clockText, tooltip, placeStrip };
+/** 塞滿時的另外兩種放法：蓋在系統匣左邊的按鈕上，或浮在工作列正上方。 */
+function forceStrip(probe, need, how, scale = 1) {
+  const [, top, , bottom] = probe.bar, margin = Math.round(4 * scale), width = Math.round(need * scale), height = Math.round(STRIP_HEIGHT * scale);
+  return { x: Math.max(probe.bar[0], probe.trayLeft - margin - width), y: how === "float" ? top - height - margin : Math.round((top + bottom - height) / 2), width, height };
+}
+
+/**
+ * 擠開：佔位圖示讓出來的那一段。boxes＝每顆佔位圖示的位置（實體像素）。
+ * 被收進「^」的圖示位置會重疊、使用者把別的圖示拖進中間會斷開，這兩種都不能用 → null；寬度還不夠 → { short: 差幾像素 }。
+ */
+function slotSpot(boxes, probe, need, scale = 1) {
+  if (boxes.length < 2) return null;
+  const list = boxes.slice().sort((a, b) => a.x - b.x);
+  for (let i = 0; i < list.length; i++) {
+    if (!(list[i].width > 0) || list[i].x < probe.trayLeft - 2 || list[i].x + list[i].width > probe.bar[2]) return null;
+    if (i && (list[i].x - list[i - 1].x < list[i].width * 0.5 || list[i].x - list[i - 1].x > list[i].width * 1.3)) return null;
+  }
+  const last = list[list.length - 1], left = list[0].x, room = last.x + last.width - left, width = Math.round(need * scale), height = Math.round(STRIP_HEIGHT * scale);
+  if (room < width) return { short: width - room };
+  return { x: left + Math.round((room - width) / 2), y: Math.round((probe.bar[1] + probe.bar[3] - height) / 2), width, height };
+}
+
+module.exports = { forceStrip, slotSpot, STRIPS, STRIP_HEIGHT, CHOICES, SWITCHES, PER_VENDOR, DEFAULTS, merge, load, rows, segments, segmentWidth, stripWidth, clockText, tooltip, placeStrip };

@@ -32,7 +32,9 @@ const trays = createTrays({
   // 使用者以前就把圖示固定在工作列的話，拆出來的另外兩顆也跟著固定。
   onCreated: () => setTimeout(() => refreshPins("inherit"), 4000),
 });
-const strip = createStrip({ url: `http://127.0.0.1:${PORT}/strip.html`, preload: path.join(__dirname, "preload.js"), onStatus: () => pushState(), log: (...text) => diag.log(...text) });
+const strip = createStrip({ url: `http://127.0.0.1:${PORT}/strip.html`, preload: path.join(__dirname, "preload.js"), onStatus: () => pushState(), onClick: () => togglePanel("", strip.bounds()), onMenu: () => menu(),
+  // 有些 Windows 版本每顆圖示各記一筆：原本就固定顯示的話，佔位圖示也要跟著固定才擠得開。
+  onSlots: () => { for (const ms of [700, 4000]) setTimeout(() => refreshPins("inherit"), ms); }, log: (...text) => diag.log(...text) });
 
 // 勾了哪幾家就有哪幾顆，可以全關（這時從長條或開始功能表開面板）。
 const trayRows = () => display.rows(lastData, settings.primary).filter((row) => settings.icons[row.vendor]);

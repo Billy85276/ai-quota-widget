@@ -131,3 +131,16 @@ test("長條：放不下、全螢幕、自動隱藏、直式工作列、讀不�
   assert.equal(placeStrip(null, W.G1).hide, "noTaskbar");
   assert.equal(placeStrip(probe, 0).hide, "empty");
 });
+
+test("塞滿時：蓋住、浮在上方與擠開的位置", () => {
+  const { forceStrip, slotSpot } = require("./display");
+  const full = { found: true, bar: [0, 1032, 1920, 1080], trayLeft: 1200, gaps: [], shown: 48, fullscreen: false };
+  assert.deepEqual(forceStrip(full, 84, "cover"), { x: 1112, y: 1038, width: 84, height: 36 });
+  assert.equal(forceStrip(full, 84, "float").y, 992, "整條都在工作列上方");
+  const box = (x) => ({ x, y: 1032, width: 32, height: 48 });
+  assert.deepEqual(slotSpot([box(1294), box(1230), box(1262)], full, 84), { x: 1236, y: 1038, width: 84, height: 36 }, "順序無關，置中");
+  assert.deepEqual(slotSpot([box(1230), box(1262)], full, 84), { short: 20 });
+  assert.equal(slotSpot([box(1230), box(1230), box(1230)], full, 84), null, "被收進「^」");
+  assert.equal(slotSpot([box(1230), box(1262), box(1326)], full, 84), null, "中間夾了別的圖示");
+  assert.deepEqual([DEFAULTS.stripFull, DEFAULTS.logoBg, merge(DEFAULTS, { stripFull: "x" }).stripFull], ["squeeze", true, "squeeze"]);
+});

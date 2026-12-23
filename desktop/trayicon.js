@@ -4,6 +4,7 @@
 // 自己畫成 PNG（不靠外部圖檔）；以 16×16 的整數格設計，100% 縮放時每個點都落在像素格上。
 "use strict";
 const zlib = require("zlib");
+const { LOGOS, SIZE: LOGO } = require("./logos");
 
 const VENDORS = ["claude", "codex", "antigravity"];
 const BRANDS = {
@@ -65,12 +66,12 @@ function digits(value, font, maxWidth) {
   return trim(a.map((r, i) => r + gap + b[i]));
 }
 
-// content：fill／week；brandBg：底色用品牌暗色（關掉＝中性深灰）；frame：≥80% 加警戒框；percent：顯示已用或剩餘。
-const DEFAULTS = { content: "fill", brandBg: true, frame: false, percent: "used" };
+// logoBg：背景放品牌 logo 原色（打開時不看 brandBg）。content：fill／week；brandBg：底色用品牌暗色（關掉＝中性深灰）；frame：≥80% 加警戒框；percent：顯示已用或剩餘。
+const DEFAULTS = { content: "fill", logoBg: false, brandBg: true, frame: false, percent: "used" };
 
 /** row：{ vendor, short, week }（已用 %，讀不到為 null）。回傳 (x, y) → [r,g,b,a(0–1)]，座標為 16×16 格。 */
 function painter(row, options) {
-  const { content, brandBg, frame, percent } = { ...DEFAULTS, ...options };
+  const { content, logoBg, brandBg, frame, percent } = { ...DEFAULTS, ...options };
   const brand = BRANDS[row.vendor];
   // 沒有 5 小時額度的方案（例如只有每週或每月）：大數字改放長週期的那一個。
   const main = isKnown(row.short) ? row.short : row.week;
@@ -79,9 +80,33 @@ function painter(row, options) {
   const worst = Math.max(isKnown(row.short) ? row.short : 0, isKnown(row.week) ? row.week : 0);
   const mix = (under, over, alpha) => under.map((v, i) => v + (over[i] - v) * alpha);
   const at = (rows, x, y) => rows[y]?.[x] === "#";
+  const logo = LOGOS[row.vendor];
+  const picture = (x, y) => {
+    const i = (Math.min(LOGO - 1, Math.floor((y / 16) * LOGO)) * LOGO + Math.min(LOGO - 1, Math.floor((x / 16) * LOGO))) * 4;
+    return mix(NEUTRAL, [logo[i], logo[i + 1], logo[i + 2]], logo[i + 3] / 255);
+  };
   let inside;
 
-  if (content === "week") {
+  if (logoBg) {
+    // 整格都是 logo：由左到右疊上 5 小時的顏色；有每週時，底部 3 列改成每週進度條、數字縮小。
+    const weekly = content === "week", value = show(main), glyph = digits(value, weekly ? DIGITS_5x9 : DIGITS_6x11, weekly ? 12 : 14);
+    const cells = (used) => (used > 0 ? Math.max(1, Math.round((16 * used) / 100)) : 0);
+    const x0 = Math.floor((16 - glyph[0].length) / 2), y0 = Math.floor(((weekly ? 12 : 16) - glyph.length) / 2);
+    const fill = cells(value), week = cells(show(row.week));
+    inside = (x, y) => {
+      if (weekly && y >= 13) return x < week ? COLORS[level(row.week)] : TRACK;
+      if (weekly && y >= 12) return NEUTRAL;
+      const cx = Math.floor(x) - x0, cy = Math.floor(y) - y0;
+      let color = picture(x, y);
+      if (x < fill) {
+        color = mix(color, COLORS[level(main)], 0.5);
+        if (fill < 16 && x >= fill - 1) color = mix(color, WHITE, 0.45);
+      }
+      if (at(glyph, cx, cy)) return WHITE;
+      if (at(glyph, cx - 1, cy) || at(glyph, cx + 1, cy) || at(glyph, cx, cy - 1) || at(glyph, cx, cy + 1)) return mix(color, INK, 0.82);
+      return color;
+    };
+  } else if (content === "week") {
     // 色柱佔 0–2 格，右邊 4–15 格：上面 12 列是 5 小時的背景進度與數字，下面 3 列是每週。
     const value = show(main), glyph = digits(value, DIGITS_5x9, 12);
     const x0 = 4 + Math.floor((12 - glyph[0].length) / 2), y0 = glyph === DASH ? 5 : 2;

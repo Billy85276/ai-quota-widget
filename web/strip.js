@@ -45,9 +45,13 @@ const stripHtml = (() => {
         const line = (label, u, color) => `<span class="g-row" style="gap:4px"><span style="color:#94a3b8;width:13px">${label}</span>${track(u, 4)}<span style="color:${color};width:26px;text-align:right">${text(u)}${known(u) ? "%" : ""}</span></span>`;
         return cell(r, box, `${badge(r)}<span class="g-col" style="gap:3px;font-size:10px;font-weight:800">${line("5h", r.short, ink(r.short))}${line(r.month ? "月" : "週", r.week, ink(r.week, "#e2e8f0"))}</span>`);
       }
-      // G1 自適應：每週用到 80% 而且比 5 小時更滿時，大數字換成每週（單位寫「週」），下面細條換成 5 小時。
-      const swap = known(r.week) && (!known(r.short) || (settings.g1Week && r.week >= 80 && r.week > r.short));
-      const big = swap ? r.week : r.short, thin = swap && known(r.short) ? r.short : r.week;
+      // G1 自適應：每週用到 80% 時，同樣的寬度改成 G5 那種兩條——上面 5 小時、下面每週。
+      if (settings.g1Week && known(r.short) && known(r.week) && r.week >= 80) {
+        const two = (u) => `<span class="g-row" style="gap:3px">${track(u, 4)}<span style="color:${ink(u)};width:${left || u < 99.5 ? 14 : 20}px;text-align:right">${text(u)}</span></span>`;
+        return cell(r, box, `${badge(r)}<span class="g-col" style="gap:3px;font-size:10px;font-weight:800">${two(r.short)}${two(r.week)}</span>`);
+      }
+      const swap = known(r.week) && !known(r.short); // 只有每週額度的方案
+      const big = swap ? r.week : r.short, thin = r.week;
       const unit = !known(big) ? "" : swap ? `<span style="font-size:10px;font-weight:800;color:#e2e8f0;margin-left:2px">${r.month ? "月" : "週"}</span>` : '<span style="font-size:9px;font-weight:700;color:#94a3b8;margin-left:1px">%</span>';
       return cell(r, box, `${badge(r)}<span class="g-col" style="gap:2px"><span style="display:flex;align-items:baseline;line-height:1;white-space:nowrap"><b style="font-size:17px;font-weight:900;letter-spacing:-.5px;color:${ink(big)}">${text(big)}</b>${unit}</span>${track(thin, 4, false)}</span>`);
     };

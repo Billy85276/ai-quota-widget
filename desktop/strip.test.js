@@ -37,16 +37,17 @@ test("警戒框：只框自己超過 80% 的那一家（每一款、一般與進
   }
 });
 
-test("G1 自適應：每週快滿而且比 5 小時更滿才換成每週，單位寫「週」", () => {
+test("G1 自適應：每週到 80% 就同時顯示 5 小時與每週，寬度不變", () => {
+  const both = (short, week, more) => { const html = draw({ strip: "G1", ...more }, rows([short, week], [0, 0], [0, 0])); return /<b/.test(html) ? "" : [...html.matchAll(/text-align:right">([^<]*)</g)].map((m) => m[1]).join("/"); };
   const big = (short, week, more) => { const html = draw({ strip: "G1", ...more }, rows([short, week], [0, 0], [0, 0])); return /<b[^>]*>([^<]*)<\/b>(?:<span[^>]*>([^<]*)<\/span>)?/.exec(html).slice(1, 3).join(""); };
-  assert.equal(big(38, 84), "84週");
+  assert.equal(both(38, 84), "38/84");
   assert.equal(big(38, 79), "38%", "還沒到 80%");
-  assert.equal(big(95, 85), "95%", "5 小時更滿就維持 5 小時");
+  assert.equal(both(95, 85), "95/85", "5 小時更滿也一樣兩條都看得到");
+  assert.match(draw({ strip: "G1" }, rows([38, 84], [0, 0], [0, 0])), /width:76px/);
   assert.equal(big(38, 84, { g1Week: false }), "38%", "開關關著就不換");
-  assert.equal(big(38, 84, { percent: "left" }), "16週", "顯示剩餘時換成剩餘");
+  assert.equal(both(38, 84, { percent: "left" }), "62/16", "顯示剩餘時換成剩餘");
   assert.equal(big(null, 40), "40週", "沒有 5 小時額度的方案，本來就只有每週");
   assert.equal(big(null, null), "–");
-  assert.match(draw({ strip: "G1" }, rows([38, 84], [0, 0], [0, 0])), /g-fill" style="width:38%/, "細條換成 5 小時");
 });
 
 test("進階：只出現有選的那幾家", () => {
