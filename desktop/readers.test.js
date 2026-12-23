@@ -1,7 +1,48 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
-const { parseClaudeUsage, parseReset, parseAgy, agyEmail } = require("./readers");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { parseClaudeUsage, parseReset, parseAgy, agyEmail, run, retryLogin, cleanEnv } = require("./readers");
+
+// 開一個過一陣子才寫檔的子程序，用「檔案有沒有出現」判斷它有沒有被砍掉。
+// Windows 的 taskkill 本身要花零點幾秒到一兩秒，要砍掉的那種得延遲久一點。
+const slow = (delay) => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "aiq-run-")), "done");
+  return { file, args: ["-e", `setTimeout(() => require("fs").writeFileSync(${JSON.stringify(file)}, "1"), ${delay})`] };
+};
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test("一般指令逾時就砍掉", async () => {
+  const job = slow(5000);
+  await assert.rejects(run(process.execPath, job.args, cleanEnv(), { soft: 100 }), /指令逾時/);
+  await sleep(6000);
+  assert.ok(!fs.existsSync(job.file));
+});
+
+test("claude 逾時不馬上砍，讓它跑完；跑完前不再開第二個", async () => {
+  const job = slow(600), env = cleanEnv({ CLAUDE_CONFIG_DIR: "patient-test" });
+  const options = { patient: true, soft: 100, hard: 5000 };
+  await assert.rejects(run(process.execPath, job.args, env, options), /指令逾時/);
+  await assert.rejects(run(process.execPath, ["-e", ""], env, options), /還沒結束/);
+  await sleep(1500);
+  assert.ok(fs.existsSync(job.file));
+  assert.strictEqual((await run(process.execPath, ["-e", ""], env, options)).code, 0);
+});
+
+test("登入失敗重試一次；其他錯誤不重試", async () => {
+  const needLogin = Object.assign(new Error("未登入"), { needLogin: true });
+  let calls = 0;
+  const flaky = async () => { if (++calls === 1) throw needLogin; return "ok"; };
+  assert.strictEqual(await retryLogin(flaky, () => {}, 0), "ok");
+  calls = 0;
+  await assert.rejects(retryLogin(async () => { calls++; throw needLogin; }, () => {}, 0), /未登入/);
+  assert.strictEqual(calls, 2);
+  calls = 0;
+  await assert.rejects(retryLogin(async () => { calls++; throw new Error("指令逾時"); }, () => {}, 0), /指令逾時/);
+  assert.strictEqual(calls, 1);
+});
 
 const NOW = new Date(2026, 10, 29, 0, 50);
 

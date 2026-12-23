@@ -41,12 +41,17 @@ function createService(dataDir, onUpdate = () => {}, options = {}) {
   }
 
   async function readOne(account) {
+    const began = Date.now();
+    // options.diag：故障記錄（沒勾選時它自己什麼都不寫）。
+    const note = (event, text) => options.diag?.(event, `${account.vendor} ${Date.now() - began}ms ${text}${account.vendor === "claude" ? `；登入檔最後更新 ${readers.loginStamp(account.dir)}` : ""}`);
     try {
-      const quota = account.vendor === "antigravity" ? await readAntigravity(account) : await readers.read[account.vendor](account.dir);
+      const quota = account.vendor === "antigravity" ? await readAntigravity(account) : await readers.read[account.vendor](account.dir, (why) => note("登入失敗，重試一次", why));
       last.set(account.id, { id: account.id, vendor: account.vendor, ...quota, fetchedAt: Date.now() });
+      note("讀取成功", `5h=${quota.short?.used} 週=${quota.long?.used}`);
     } catch (error) {
       // 失敗時保留上次的數字，只標示錯誤；沒讀到的欄位不當成 0。needLogin 讓畫面顯示「登入」按鈕。
       last.set(account.id, { ...placeholder(account), error: error.message, needLogin: Boolean(error.needLogin), needInstall: Boolean(error.needInstall) });
+      note("讀取失敗", `${error.message}${error.detail ? `；原始訊息：${error.detail}` : ""}`);
     }
   }
 
@@ -102,6 +107,7 @@ function createService(dataDir, onUpdate = () => {}, options = {}) {
       const account = list.find((a) => a.id === body.id);
       if (!account) throw new Error("找不到這個帳號");
       if (account.vendor === "antigravity") return addAntigravity(list);
+      options.diag?.("按了重新登入", account.vendor);
       try { (options.openLogin || readers.openLogin)(account.vendor, account.dir); }
       catch (error) { return { message: error.message }; }
       readAt = 0;

@@ -1,7 +1,7 @@
 {
   "name": "ai-quota-desktop",
   "productName": "AI 額度",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "Claude / Codex / Antigravity 額度的系統匣工具",
   "author": "AI Quota",
   "private": true,
@@ -29,6 +29,7 @@
       "antigravity.js",
       "trayicon.js",
       "logos.js",
+      "diag.js",
       "assets/**",
       "package.json"
     ],

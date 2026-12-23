@@ -1,11 +1,12 @@
-// 用各家官方 CLI 讀額度。不碰登入檔內容：登入、權杖更新全由官方工具自己處理。
+// 用各家官方 CLI 讀額度。不讀登入檔內容（故障記錄只看它的修改時間）：登入、權杖更新全由官方工具自己處理。
 "use strict";
 const { spawn, execFileSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const TIMEOUT = 60e3;
+const TIMEOUT = 60e3, HARD_TIMEOUT = 4 * 60e3; // 硬上限短於 5 分鐘的自動讀取間隔
+const lingering = new Set(); // 已回報逾時、但還讓它跑完的指令
 const workDir = () => {
   const dir = path.join(os.tmpdir(), "ai-quota-read");
   fs.mkdirSync(dir, { recursive: true });
@@ -47,17 +48,42 @@ function start(exe, args, env) {
 }
 const killTree = (child) => { try { execFileSync("taskkill", ["/T", "/F", "/PID", String(child.pid)], { windowsHide: true, stdio: "ignore" }); } catch { /* 已結束 */ } };
 
-function run(exe, args, env) {
+// patient：超過時間只回報逾時、不馬上砍。claude 可能正在換新登入憑證，這時砍掉就得重新登入。
+function run(exe, args, env, { patient = false, soft = TIMEOUT, hard = HARD_TIMEOUT } = {}) {
+  const key = `${exe}|${env.CLAUDE_CONFIG_DIR || ""}`;
+  if (patient && lingering.has(key)) return Promise.reject(new Error("上一次讀取還沒結束，稍後再試"));
   return new Promise((resolve, reject) => {
     const child = start(exe, args, env);
     let out = "", err = "";
-    const timer = setTimeout(() => { killTree(child); reject(new Error("指令逾時")); }, TIMEOUT);
+    const softTimer = setTimeout(() => {
+      if (patient) lingering.add(key); else killTree(child);
+      reject(Object.assign(new Error("指令逾時"), { detail: `${path.basename(exe)} ${args.join(" ")} 超過 ${soft / 1000} 秒` }));
+    }, soft);
+    const hardTimer = patient ? setTimeout(() => killTree(child), hard) : null;
+    const done = () => { clearTimeout(softTimer); clearTimeout(hardTimer); lingering.delete(key); };
     child.stdin.end();
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (err += d));
-    child.on("error", (e) => { clearTimeout(timer); reject(e); });
-    child.on("close", (code) => { clearTimeout(timer); resolve({ code, out, err }); });
+    child.on("error", (e) => { done(); reject(e); });
+    child.on("close", (code) => { done(); resolve({ code, out, err }); });
   });
+}
+
+// 登入失敗先隔幾秒再試一次：別的程式剛換新憑證時，第一次可能拿到舊的。
+async function retryLogin(read, onRetry = () => {}, wait = 5000) {
+  try { return await read(); }
+  catch (error) {
+    if (!error.needLogin) throw error;
+    onRetry(error.detail || error.message);
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    return read();
+  }
+}
+
+// 只看登入檔的修改時間（不讀內容），用來判斷指令工具上次換新登入是什麼時候。
+function loginStamp(dir) {
+  try { return new Date(fs.statSync(path.join(dir || path.join(os.homedir(), ".claude"), ".credentials.json")).mtimeMs).toLocaleString("sv-SE"); }
+  catch { return "沒有登入檔"; }
 }
 
 const cell = (used = null, resetAt = null) => ({ used, resetAt });
@@ -87,19 +113,23 @@ function parseClaudeUsage(text) {
   return { short, long };
 }
 
-async function readClaude(dir) {
+async function readClaudeOnce(dir) {
   const exe = findExe("claude");
   const env = cleanEnv(dir ? { CLAUDE_CONFIG_DIR: dir } : {});
-  const status = await run(exe, ["auth", "status"], env);
+  const ask = (args) => run(exe, args, env, { patient: true });
+  const status = await ask(["auth", "status"]);
   let who = {};
   try { who = JSON.parse(status.out); } catch { /* 舊版輸出非 JSON */ }
-  if (who.loggedIn === false) throw loginError("Claude");
-  let reply = await run(exe, ["-p", "/usage", "--output-format", "json", "--no-session-persistence"], env);
-  if (reply.code !== 0 && /unknown option/i.test(reply.err)) reply = await run(exe, ["-p", "/usage", "--output-format", "json"], env);
+  if (who.loggedIn === false) throw Object.assign(loginError("Claude"), { detail: "claude auth status 回報未登入" });
+  let reply = await ask(["-p", "/usage", "--output-format", "json", "--no-session-persistence"]);
+  if (reply.code !== 0 && /unknown option/i.test(reply.err)) reply = await ask(["-p", "/usage", "--output-format", "json"]);
   let text = "";
   try { text = JSON.parse(reply.out).result; } catch { throw new Error("Claude CLI 沒有回傳用量：" + (reply.err || reply.out).slice(0, 120)); }
-  return { name: "Claude", plan: title(who.subscriptionType), email: mask(who.email), longKind: "week", pools: [], ...parseClaudeUsage(text) };
+  try { return { name: "Claude", plan: title(who.subscriptionType), email: mask(who.email), longKind: "week", pools: [], ...parseClaudeUsage(text) }; }
+  catch (error) { throw Object.assign(error, { detail: `結束代碼 ${reply.code}：${String(text || reply.err).slice(0, 200)}` }); }
 }
+
+const readClaude = (dir, onRetry) => retryLogin(() => readClaudeOnce(dir), onRetry);
 
 function readCodex(dir) {
   const exe = findExe("codex");
@@ -131,7 +161,7 @@ function readCodex(dir) {
         if (message.id === 1) { send({ method: "initialized" }); send({ id: 2, method: "account/read", params: {} }); }
         if (message.id === 2) { email = message.result?.account?.email || ""; send({ id: 3, method: "account/rateLimits/read" }); }
         if (message.id === 3) {
-          if (message.error) return finish(/auth/i.test(message.error.message) ? loginError("Codex") : new Error(message.error.message));
+          if (message.error) return finish(/auth/i.test(message.error.message) ? Object.assign(loginError("Codex"), { detail: message.error.message }) : new Error(message.error.message));
           limits = message.result.rateLimits;
           finish();
         }
@@ -190,4 +220,4 @@ function openLogin(vendor, dir) {
   spawn(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", `start "AI Quota ${vendor} login" cmd /k "${command}"`], { env, cwd: workDir(), windowsVerbatimArguments: true, detached: true, stdio: "ignore" }).unref();
 }
 
-module.exports = { read: { claude: readClaude, codex: readCodex, antigravity: readAntigravity }, openLogin, hasAgy, mask, parseClaudeUsage, parseReset, parseAgy, agyEmail };
+module.exports = { read: { claude: readClaude, codex: readCodex, antigravity: readAntigravity }, openLogin, hasAgy, mask, parseClaudeUsage, parseReset, parseAgy, agyEmail, run, retryLogin, loginStamp, cleanEnv };

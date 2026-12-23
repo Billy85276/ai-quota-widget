@@ -4,7 +4,11 @@ const { app, BrowserWindow, Tray, Menu, shell, screen, nativeImage, dialog, ipcM
 const path = require("path");
 const fs = require("fs");
 const { createService, startServer, PORT } = require("./server");
+const { createDiag } = require("./diag");
 const trayIcon = require("./trayicon");
+
+const diag = createDiag(app.getPath("userData"));
+let exitReason = "系統或其他程式要求結束";
 
 const asset = (name) => path.join(__dirname, "assets", name);
 const webDir = app.isPackaged ? path.join(process.resourcesPath, "web") : path.join(__dirname, "..", "web");
@@ -123,12 +127,35 @@ function menu() {
     { label: "在瀏覽器開啟", click: () => shell.openExternal(`http://127.0.0.1:${PORT}/`) },
     { label: "重新整理", click: () => { service.quota(true); win?.webContents.reload(); } },
     { type: "separator" },
-    { label: "開機時自動啟動", type: "checkbox", checked: app.getLoginItemSettings({ args: ["--hidden"] }).openAtLogin, click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked, args: ["--hidden"] }) },
+    { label: "開機時自動啟動", type: "checkbox", checked: autoStart(), click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked, args: ["--hidden"] }) },
     { label: "檢查更新", click: () => checkUpdate(true) },
     { label: `版本 ${app.getVersion()}`, enabled: false },
     { type: "separator" },
-    { label: "結束", click: () => { quitting = true; app.quit(); } },
+    { label: "故障記錄（平常不用開）", type: "checkbox", checked: diag.enabled(), click: (item) => { diag.setEnabled(item.checked); if (item.checked) { diag.log("執行狀態", runInfo()); logLauncher(); } } },
+    { label: "打開故障記錄檔位置", visible: diag.enabled(), click: () => shell.showItemInFolder(diag.file) },
+    { type: "separator" },
+    { label: "重新啟動", click: () => { exitReason = "從選單按重新啟動"; quitting = true; app.relaunch({ args: process.argv.slice(1).filter((a) => a !== "--hidden" && a !== "--updated") }); app.quit(); } },
+    { label: "結束", click: () => { exitReason = "從選單按結束"; quitting = true; app.quit(); } },
   ]);
+}
+
+const autoStart = () => app.getLoginItemSettings({ args: ["--hidden"] }).openAtLogin;
+const runInfo = () => `版本 ${app.getVersion()} pid=${process.pid} 參數=${process.argv.slice(1).join(" ") || "無"} 開機自動啟動=${autoStart() ? "開" : "關"}`;
+// 記下是誰開的：曾經從別的工具裡啟動，那個工具更新時把它一起帶走。
+function logLauncher() {
+  if (!diag.enabled()) return;
+  require("child_process").execFile("tasklist", ["/FI", `PID eq ${process.ppid}`, "/FO", "CSV", "/NH"], { windowsHide: true },
+    (error, out) => diag.log("由誰啟動", error ? "查不到" : /^"([^"]+)"/.exec(out)?.[1] || "啟動它的程式已經結束"));
+}
+// 只在勾選故障記錄時才會真的寫：心跳、睡眠喚醒、畫面或子程序當掉。
+function watchHealth() {
+  const { powerMonitor } = require("electron");
+  diag.begin(runInfo());
+  logLauncher();
+  setInterval(diag.beat, 60e3);
+  for (const [name, label] of [["suspend", "電腦睡眠"], ["resume", "電腦喚醒"], ["lock-screen", "鎖定畫面"], ["unlock-screen", "解除鎖定"]]) powerMonitor.on(name, () => { diag.log(label); diag.beat(); });
+  app.on("render-process-gone", (event, contents, details) => diag.log("畫面程序結束", `${details.reason} ${details.exitCode}`));
+  app.on("child-process-gone", (event, details) => diag.log("子程序結束", `${details.type} ${details.reason} ${details.exitCode}`));
 }
 
 function checkUpdate(manual) {
@@ -136,16 +163,18 @@ function checkUpdate(manual) {
   const { autoUpdater } = require("electron-updater");
   autoUpdater.removeAllListeners();
   autoUpdater.on("update-not-available", () => manual && dialog.showMessageBox({ message: "已是最新版本" }));
-  autoUpdater.on("error", (error) => manual && dialog.showMessageBox({ type: "warning", message: "檢查更新失敗", detail: error.message }));
+  autoUpdater.on("error", (error) => { diag.log("檢查更新失敗", error.message); if (manual) dialog.showMessageBox({ type: "warning", message: "檢查更新失敗", detail: error.message }); });
   autoUpdater.on("update-downloaded", async (info) => {
+    diag.log("新版本已下載", info.version);
     const answer = await dialog.showMessageBox({ message: `新版本 ${info.version} 已下載`, buttons: ["立即更新", "稍後"], defaultId: 0, cancelId: 1 });
-    if (answer.response === 0) { quitting = true; autoUpdater.quitAndInstall(); }
+    if (answer.response === 0) { exitReason = "安裝更新"; quitting = true; autoUpdater.quitAndInstall(); }
   });
   autoUpdater.checkForUpdates().catch(() => {});
 }
 
 // 任何沒接住的錯誤都記到使用者資料夾的 error.log，不再默默失敗。
 function logError(where, error) {
+  diag.log("程式錯誤", `${where}: ${error?.message || error}`);
   try { fs.appendFileSync(path.join(app.getPath("userData"), "error.log"), `${new Date().toISOString()} ${where}: ${error?.stack || error}
 `); } catch {}
 }
@@ -159,17 +188,19 @@ process.on("unhandledRejection", (error) => logError("rejection", error));
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on("second-instance", openPanel);
+  app.on("second-instance", () => { diag.log("又點了一次啟動", "已經在執行，打開面板"); openPanel(); });
   app.on("window-all-closed", () => {});
-  app.on("before-quit", () => { quitting = true; logLife("quit"); });
+  app.on("before-quit", () => { quitting = true; logLife(`quit ${exitReason}`); diag.end(exitReason); });
   app.whenReady().then(async () => {
     app.setAppUserModelId("app.aiquota.desktop");
     logLife(`start ${app.getVersion()}`);
+    watchHealth();
     loadTraySettings();
-    service = createService(app.getPath("userData"), showInTray, { safeStorage, openExternal: (url) => shell.openExternal(url) });
+    service = createService(app.getPath("userData"), showInTray, { safeStorage, openExternal: (url) => shell.openExternal(url), diag: diag.log });
     try { await startServer(service, webDir); }
     catch (error) {
       dialog.showErrorBox("AI 額度無法啟動", `本機連接埠 ${PORT} 被占用。\n${error.message}`);
+      exitReason = "本機連接埠被占用";
       return app.quit();
     }
     try { tray = new Tray(trayImage([null, null, null])); }
