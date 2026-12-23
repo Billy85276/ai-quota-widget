@@ -145,22 +145,28 @@ function togglePanel(vendor = "", anchor) {
   if (same && Date.now() - hiddenAt < 400) return;
   openPanel(vendor, anchor);
 }
-// 內容變高變矮時，底邊留在原位。
-function fitHeight(wanted) {
+// 面板大小跟著內容：右下角留在原位。extra 是左邊滑出的顯示設定要多佔的寬度。
+let panelSet = null; // 上次要求的位置大小：螢幕縮放下讀回來會差 1 像素，拿讀回來的值算邊會越飄越遠
+function fitPanel(wanted, extra) {
   if (!win || !Number.isFinite(wanted)) return;
-  const bounds = win.getBounds();
+  const now = win.getBounds();
+  const bounds = panelSet && ["x", "y", "width", "height"].every((key) => Math.abs(panelSet[key] - now[key]) <= 2) ? panelSet : now;
   const area = screen.getDisplayMatching(bounds).workArea;
-  const height = Math.min(Math.max(520, Math.round(wanted)), area.height - 20);
-  if (height === bounds.height) return;
+  const width = WIDTH + Math.min(320, Math.max(0, Math.round(extra) || 0));
+  const height = Math.min(Math.max(200, Math.round(wanted)), area.height - 20);
+  if (height === bounds.height && width === bounds.width) return;
+  const x = Math.max(area.x, bounds.x + bounds.width - width);
   const y = Math.max(area.y + 10, Math.min(bounds.y + bounds.height - height, area.y + area.height - height - 10));
-  win.setBounds({ x: bounds.x, y, width: WIDTH, height });
+  panelSet = { x, y, width, height };
+  win.setBounds(panelSet);
 }
 const fromPanel = (event) => win && event.sender === win.webContents;
-ipcMain.on("aiq:resize", (event, height) => fromPanel(event) && fitHeight(height));
+ipcMain.on("aiq:resize", (event, height, extra) => fromPanel(event) && fitPanel(height, extra));
 ipcMain.on("aiq:hide", (event) => fromPanel(event) && win.hide());
 ipcMain.on("aiq:pin", (event, value) => { if (fromPanel(event)) pinned = Boolean(value); });
 function openPanel(vendor = "", anchor) {
   lastVendor = vendor;
+  diag.log("面板打開", vendor || (anchor ? "從長條" : "一般"));
   if (Date.now() - checkedAt > 10 * 60e3) checkUpdate(false);
   if (!win) {
     win = new BrowserWindow({
@@ -169,7 +175,7 @@ function openPanel(vendor = "", anchor) {
       webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     // 點到別的地方就收起（按了圖釘則留著）。
-    win.on("blur", () => { if (!pinned && !choosing && !process.env.AIQ_CAPTURE) { hiddenAt = Date.now(); win.hide(); } });
+    win.on("blur", () => { if (!pinned && !choosing && !process.env.AIQ_CAPTURE) { hiddenAt = Date.now(); diag.log("面板收起", "點到別的地方"); win.hide(); } });
     win.loadURL(POPUP);
     // 關閉或最小化＝收進系統匣；要結束用匣圖示的「結束」。
     win.on("close", (event) => { if (!quitting) { event.preventDefault(); win.hide(); } });
@@ -324,7 +330,7 @@ else {
     checkUpdate(false);
     await service.quota(false);
     schedule();
-    // 長時間開著也會收到更新：每小時再查一次（選「稍後」的話，結束程式時也會自動裝好）。電腦睡著時計時會停，所以喚醒後補查。
+    // 長時間開著也會收到更新：每小時再查一次（選「稍後」就不裝，之後在面板按「立即更新」）。電腦睡著時計時會停，所以喚醒後補查。
     setInterval(() => checkUpdate(false), 3600e3);
     require("electron").powerMonitor.on("resume", () => setTimeout(() => { service.quota(true); if (Date.now() - checkedAt > 10 * 60e3) checkUpdate(false); }, 15e3));
     // 截圖模式（做教學用）：畫面讀完後存圖。

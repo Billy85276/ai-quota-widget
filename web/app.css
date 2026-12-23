@@ -46,11 +46,14 @@ button.on, button.primary { background: #2563eb; border-color: #2563eb; color: #
 
 .drawer { background: var(--w-card-bg); border: 1px solid var(--w-card-border); border-radius: 16px; padding: 11px; display: flex; flex-direction: column; gap: 9px; }
 .drawer h2 { font-size: 11.5px; color: var(--w-muted); }
-.themes { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(7, auto); gap: 5px; }
-.theme { display: flex; align-items: center; gap: 8px; border-radius: 10px; padding: 5px 8px; text-align: left; background: transparent; border-color: transparent; }
+.theme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.theme-more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+.knob { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 12.5px; user-select: none; }
+.knob .slide button { padding: 4px 0; min-width: 0; }
+.theme { display: flex; flex-direction: column; align-items: center; gap: 4px; border-radius: 10px; padding: 6px 3px 4px; font-size: 11px; white-space: nowrap; background: transparent; border-color: transparent; }
 .theme:hover { background: var(--w-pill-bg); }
 .theme.on { background: var(--w-pill-bg); border-color: #2563eb; color: var(--w-ink); }
-.theme i { width: 22px; height: 22px; border-radius: 7px; border: 1px solid var(--w-border); flex: none; }
+.theme i { width: 100%; height: 24px; border-radius: 7px; border: 1px solid var(--w-pill-border); flex: none; }
 .group { display: flex; gap: 9px; align-items: flex-start; }
 .group + .group { border-top: 1px solid var(--w-card-border); padding-top: 9px; }
 .group .list { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -112,10 +115,17 @@ dialog a { color: #3b82f6; font-weight: 700; }
 html.popup, html.popup body { background: transparent; overflow: hidden; }
 html.popup body { padding: 0; }
 html.popup .page { max-width: none; }
-html.popup .stage { display: block; }
-/* 面板高度固定：上面的按鈕與下面的分頁不動，只有中間捲動。 */
-html.popup #shell { max-width: none; box-shadow: none; height: 100vh; overflow: hidden; }
-html.popup #body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--w-pill-border) transparent; scrollbar-gutter: stable; margin-right: -7px; padding-right: 1px; }
+html.popup .stage { display: flex; justify-content: flex-end; align-items: flex-start; gap: 8px; height: 100vh; }
+/* 面板高度跟著內容；超過螢幕時上面的按鈕與下面的分頁不動，只有中間捲動。 */
+html.popup #shell { width: min(400px, 100vw); max-width: none; flex: none; margin: 0; box-shadow: none; max-height: 100vh; align-self: flex-end; overflow: hidden; }
+html.popup #body { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; margin-right: -9px; }
+/* 右側拉桿：平常灰色，滑鼠移上去或拖著時亮白色。 */
+html.popup ::-webkit-scrollbar { width: 9px; }
+html.popup ::-webkit-scrollbar-thumb { background: #7d8694; background-clip: padding-box; border: 2px solid transparent; border-radius: 9px; }
+html.popup ::-webkit-scrollbar-thumb:hover, html.popup ::-webkit-scrollbar-thumb:active { background: #fff; border: 1px solid rgba(0,0,0,.35); }
+/* 顯示設定：從面板左邊滑出來 */
+#themeMenu.flyout { flex: none; width: 264px; max-height: 100vh; overflow-y: auto; background: var(--w-bg), var(--w-base); border-color: var(--w-border); border-radius: 22px; color: var(--w-ink); padding: 12px; animation: side-in .18s ease; }
+@keyframes side-in { from { opacity: 0; transform: translateX(18px); } }
 html.popup .head, html.popup #tabbar { flex: none; }
 html.popup .head { -webkit-app-region: drag; }
 html.popup .head button { -webkit-app-region: no-drag; }
@@ -256,7 +266,7 @@ html.desktop #settingsPanel .sgroup, #settingsPanel .sgroup:last-child { border-
 .strips .strip-pick small { color: #94a3b8; margin-left: 6px; font-size: 10.5px; }
 .strips .strip-pick.on { border-color: #3b82f6; box-shadow: 0 0 0 1px #3b82f6; background: #202424; }
 
-/* ---------- Apple 玻璃主題（液態晶透／經典冰霜／暗夜曜石／極光折射） ---------- */
+/* ---------- Apple 玻璃主題（液態晶透／經典冰霜／暗夜曜石） ---------- */
 .glass #shell { background: var(--w-bg), var(--w-base); }
 .glass .tile, .glass .card, .glass .others, .glass .drawer, .glass .pill { backdrop-filter: blur(22px) saturate(190%); -webkit-backdrop-filter: blur(22px) saturate(190%); }
 .glass #shell { box-shadow: inset 0 1px 1.2px var(--w-spec), inset 1px 0 1px var(--w-spec), var(--w-shadow); }

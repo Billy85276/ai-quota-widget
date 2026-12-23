@@ -3,7 +3,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 const listen = (channel) => (handler) => ipcRenderer.on(channel, (event, data) => handler(data));
 contextBridge.exposeInMainWorld("aiqDesktop", {
-  resize: (height) => ipcRenderer.send("aiq:resize", height),
+  resize: (height, extra) => ipcRenderer.send("aiq:resize", height, extra),
   hide: () => ipcRenderer.send("aiq:hide"),
   pin: (value) => ipcRenderer.send("aiq:pin", value),
   getState: () => ipcRenderer.invoke("aiq:getState"),

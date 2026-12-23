@@ -191,7 +191,7 @@ const THEMES = [
     }
   },
   {
-    id: "glass-clear", group: "light", glass: true, name: "液態晶透", swatch: "linear-gradient(135deg,#e2ecf8,#b9d3ee)",
+    id: "glass-clear", group: "light", glass: true, name: "液態晶透", swatch: "linear-gradient(135deg,#9cc8f2,#d7b3f4,#f6c79a)",
     base: "radial-gradient(circle at 18% 25%,#2563eb 0,transparent 52%),radial-gradient(circle at 82% 28%,#d946ef 0,transparent 50%),radial-gradient(circle at 52% 85%,#f59e0b 0,transparent 55%),radial-gradient(circle at 20% 80%,#06b6d4 0,transparent 48%),#0f172a",
     vars: {
       "--w-bg": "linear-gradient(145deg, rgba(255,255,255,0.52), rgba(241,245,249,0.40))",
@@ -257,29 +257,6 @@ const THEMES = [
       "--w-cap-ink": "#f8fafc",
       "--w-cap-border": "rgba(255,255,255,0.32)",
       "--w-shadow": "0 18px 40px -8px rgba(0,0,0,0.6)"
-    }
-  },
-  {
-    id: "glass-prism", group: "light", glass: true, name: "極光折射", swatch: "linear-gradient(135deg,#9cc8f2,#d7b3f4,#f6c79a)",
-    base: "radial-gradient(circle at 18% 25%,#2563eb 0,transparent 52%),radial-gradient(circle at 82% 28%,#d946ef 0,transparent 50%),radial-gradient(circle at 52% 85%,#f59e0b 0,transparent 55%),radial-gradient(circle at 20% 80%,#06b6d4 0,transparent 48%),#0f172a",
-    vars: {
-      "--w-bg": "linear-gradient(145deg, rgba(255,255,255,0.46), rgba(241,245,249,0.34))",
-      "--w-border": "rgba(192,132,252,0.60)",
-      "--w-ink": "#0f172a",
-      "--w-muted": "#334155",
-      "--w-card-bg": "rgba(255,255,255,0.34)",
-      "--w-sub-bg": "rgba(255,255,255,0.34)",
-      "--w-card-border": "rgba(192,132,252,0.45)",
-      "--w-pill-bg": "rgba(255,255,255,0.58)",
-      "--w-pill-border": "rgba(192,132,252,0.55)",
-      "--w-track": "rgba(15,23,42,0.11)",
-      "--w-gold": "#b45309",
-      "--w-green": "#047857",
-      "--w-spec": "rgba(255,255,255,0.95)",
-      "--w-cap-bg": "rgba(255,255,255,0.86)",
-      "--w-cap-ink": "#0f172a",
-      "--w-cap-border": "rgba(255,255,255,0.95)",
-      "--w-shadow": "0 18px 40px -8px rgba(0,0,0,0.42)"
     }
   }
 ];
